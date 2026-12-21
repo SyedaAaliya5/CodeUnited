@@ -9,6 +9,7 @@ import {
   extractDeterministicRequirements,
   extractRequirementsWithLlm,
 } from '../services/requirementClassifier.js';
+import { calculateProjectReadiness } from '../services/readinessService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -43,12 +44,18 @@ async function loadScopedProject(req) {
   return { project, isDemo: false };
 }
 
-function syncProjectReadiness(project) {
-  const { readinessScore, readinessStatus } = recalculateReadinessFromRequirements(
-    project.requirements
-  );
-  project.readinessScore = readinessScore;
-  project.readinessStatus = readinessStatus;
+function syncProjectReadiness(project, isDemo = false, trigger = 'requirements_updated') {
+  const readiness = calculateProjectReadiness(project, {
+    previousReadiness: project.readiness || null,
+    trigger,
+    generatedBy: isDemo ? 'demo-evaluator' : 'indicative-evaluator',
+  });
+  project.readiness = readiness;
+  project.readinessScore = readiness.score;
+  project.readinessStatus = readiness.level;
+  if (!isDemo && typeof project.markModified === 'function') {
+    project.markModified('readiness');
+  }
 }
 
 function serializeProject(project, isDemo) {
@@ -91,7 +98,7 @@ export const classifyProjectRequirements = asyncHandler(async (req, res) => {
     0,
     100
   );
-  syncProjectReadiness(project);
+  syncProjectReadiness(project, isDemo, 'requirements_updated');
 
   if (project.analysisStatus === 'pending' || project.analysisStatus === 'in_progress') {
     project.analysisStatus = 'completed';
@@ -158,7 +165,7 @@ export const addProjectRequirement = asyncHandler(async (req, res) => {
     historyEntry,
     ...(project.classificationHistory || []),
   ].slice(0, 100);
-  syncProjectReadiness(project);
+  syncProjectReadiness(project, isDemo, 'requirements_updated');
 
   if (isDemo) {
     project.updatedAt = nowIso;
@@ -241,7 +248,7 @@ export const updateProjectRequirement = asyncHandler(async (req, res) => {
     ].slice(0, 100);
   }
 
-  syncProjectReadiness(project);
+  syncProjectReadiness(project, isDemo, 'requirements_updated');
 
   if (isDemo) {
     project.updatedAt = nowIso;
@@ -311,7 +318,7 @@ export const toggleResolveRequirement = asyncHandler(async (req, res) => {
     ...(project.classificationHistory || []),
   ].slice(0, 100);
 
-  syncProjectReadiness(project);
+  syncProjectReadiness(project, isDemo, 'requirements_updated');
 
   if (isDemo) {
     project.updatedAt = nowIso;

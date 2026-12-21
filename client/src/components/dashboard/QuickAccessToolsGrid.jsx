@@ -10,7 +10,7 @@ const DEMO_TOOL_TAB_MAP = {
   'skill-to-scope-matching': 'skills',
   'impact-and-risk-analysis': 'risks',
   'smart-question-generator': 'questions',
-  'project-brief-generator': 'questions',
+  'project-brief-generator': 'report',
 };
 
 export function QuickAccessToolsGrid() {

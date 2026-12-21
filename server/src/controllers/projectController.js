@@ -153,6 +153,10 @@ export const createProject = asyncHandler(async (req, res) => {
       briefSaved: false,
       requirements: [],
       assumptions: [],
+      estimation: null,
+      roadmap: null,
+      readiness: null,
+      finalReport: null,
       classificationHistory: [],
       submittedAt: isDraft ? null : nowIso,
       createdAt: nowIso,
@@ -367,6 +371,10 @@ export const runDemoAnalysis = asyncHandler(async (req, res) => {
   project.analysis = analysis;
   project.requirements = __meta.requirements || [];
   project.assumptions = __meta.assumptions || [];
+  project.estimation = __meta.estimation || null;
+  project.roadmap = __meta.roadmap || null;
+  project.readiness = __meta.readiness || null;
+  project.finalReport = __meta.finalReport || null;
   project.classificationHistory = [
     ...(__meta.historyEntries || []),
     ...(project.classificationHistory || []),

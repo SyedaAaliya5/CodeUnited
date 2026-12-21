@@ -8,6 +8,7 @@ import {
   simulateAssumptionsWithLlm,
   simulateDeterministicAssumptions,
 } from '../services/assumptionSimulator.js';
+import { calculateProjectReadiness } from '../services/readinessService.js';
 import { createHistoryEntry } from '../services/requirementClassifier.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
@@ -43,13 +44,18 @@ async function loadScopedProject(req) {
   return { project, isDemo: false };
 }
 
-function syncReadiness(project) {
-  const { readinessScore, readinessStatus } = recalculateReadinessFromRequirements(
-    project.requirements || [],
-    project.assumptions || []
-  );
-  project.readinessScore = readinessScore;
-  project.readinessStatus = readinessStatus;
+function syncReadiness(project, isDemo = false, trigger = 'assumptions_updated') {
+  const readiness = calculateProjectReadiness(project, {
+    previousReadiness: project.readiness || null,
+    trigger,
+    generatedBy: isDemo ? 'demo-evaluator' : 'indicative-evaluator',
+  });
+  project.readiness = readiness;
+  project.readinessScore = readiness.score;
+  project.readinessStatus = readiness.level;
+  if (!isDemo && typeof project.markModified === 'function') {
+    project.markModified('readiness');
+  }
 }
 
 function serialize(project, isDemo) {
@@ -73,7 +79,7 @@ export const simulateProjectAssumptions = asyncHandler(async (req, res) => {
     : await simulateAssumptionsWithLlm(project);
 
   project.assumptions = simulated;
-  syncReadiness(project);
+  syncReadiness(project, isDemo);
 
   if (isDemo) {
     project.updatedAt = new Date().toISOString();
@@ -119,7 +125,7 @@ export const addProjectAssumption = asyncHandler(async (req, res) => {
   };
 
   project.assumptions.unshift(item);
-  syncReadiness(project);
+  syncReadiness(project, isDemo);
 
   if (isDemo) {
     project.updatedAt = nowIso;
@@ -168,7 +174,7 @@ export const updateProjectAssumption = asyncHandler(async (req, res) => {
   });
 
   project.classificationHistory = [entry, ...(project.classificationHistory || [])].slice(0, 100);
-  syncReadiness(project);
+  syncReadiness(project, isDemo);
 
   if (isDemo) {
     project.updatedAt = nowIso;

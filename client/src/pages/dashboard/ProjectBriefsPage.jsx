@@ -80,7 +80,7 @@ export function ProjectBriefsPage() {
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {briefs.map((brief) => (
-              <Link key={brief.id} to={`/projects/${brief.id}?tab=questions`} className="block">
+              <Link key={brief.id} to={`/projects/${brief.id}?tab=report`} className="block">
                 <Card interactive className="p-6">
                   <div className="flex items-start justify-between gap-3">
                     <h2 className="font-display text-base font-semibold text-forest-900">

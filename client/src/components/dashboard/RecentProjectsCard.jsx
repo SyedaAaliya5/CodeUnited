@@ -12,8 +12,11 @@ const ANALYSIS_BADGES = {
 };
 
 const READINESS_BADGES = {
+  'Ready for Development': 'emerald',
   Ready: 'emerald',
   'Nearly Ready': 'emerald',
+  'Almost Ready': 'amber',
+  'Needs Improvement': 'amber',
   'Needs Clarification': 'amber',
   'Not Ready': 'red',
 };

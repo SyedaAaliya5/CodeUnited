@@ -1,10 +1,14 @@
 import crypto from 'node:crypto';
 import { countWords, recalculateReadinessFromRequirements } from '../models/Project.js';
 import { simulateDeterministicAssumptions } from './assumptionSimulator.js';
+import { calculateProjectEstimation } from './estimationService.js';
+import { buildFinalReport } from './finalReportService.js';
 import {
   createHistoryEntry,
   extractDeterministicRequirements,
 } from './requirementClassifier.js';
+import { calculateProjectReadiness } from './readinessService.js';
+import { computeRoadmapSummary, generateProjectRoadmap } from './roadmapService.js';
 
 const DEMO_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const MAX_DEMO_SESSIONS = 200;
@@ -173,7 +177,87 @@ We're hoping to go live in about a month for our autumn drop. Maybe we'll also d
       lowItem.userNote = 'Confirmed during kickoff—brand assets are already ready in Figma.';
     }
   }
-  const velourReadiness = recalculateReadinessFromRequirements(velourRequirements, velourAssumptions);
+  const velourEstimation = calculateProjectEstimation(
+    {
+      name: 'Velour Apparel E-Commerce Store',
+      category: 'Web Development',
+      projectType: 'Team',
+      originalRequest: reqVelour,
+      additionalContext: 'Brand guidelines and product photography are already prepared in Figma.',
+      requirements: velourRequirements,
+      assumptions: velourAssumptions,
+    },
+    { hourlyRateInr: 1400, teamSize: 3, selectedScenario: 'recommended' },
+    'demo-calculator'
+  );
+  const velourRoadmap = generateProjectRoadmap({
+    name: 'Velour Apparel E-Commerce Store',
+    requirements: velourRequirements,
+    assumptions: velourAssumptions,
+    estimation: velourEstimation,
+  });
+  // Seed realistic progress & one overdue task to showcase tracker + delay detection
+  if (velourRoadmap.phases[1]?.tasks[0]) {
+    velourRoadmap.phases[1].tasks[0].status = 'In Progress';
+    velourRoadmap.phases[1].tasks[0].assignee = 'Meera (UI/UX)';
+    velourRoadmap.phases[1].tasks[0].deadline = daysAgo(2).slice(0, 10);
+  }
+  if (velourRoadmap.phases[2]?.tasks[0]) {
+    velourRoadmap.phases[2].tasks[0].assignee = 'Aarav (Frontend)';
+  }
+  velourRoadmap.summary = computeRoadmapSummary(velourRoadmap);
+  const velourReadinessObj = calculateProjectReadiness(
+    {
+      name: 'Velour Apparel E-Commerce Store',
+      category: 'Web Development',
+      originalRequest: reqVelour,
+      requirements: velourRequirements,
+      assumptions: velourAssumptions,
+      estimation: velourEstimation,
+      roadmap: velourRoadmap,
+    },
+    {
+      // Seed realistic earlier snapshot so Previous vs Current comparison shines right away
+      previousReadiness: {
+        score: 54,
+        level: 'Needs Improvement',
+        scoreHistory: [
+          {
+            score: 54,
+            level: 'Needs Improvement',
+            trigger: 'initial_intake',
+            recordedAt: daysAgo(5),
+          },
+        ],
+      },
+      trigger: 'full_evaluation',
+      generatedBy: 'demo-evaluator',
+    }
+  );
+  const velourReadiness = {
+    readinessScore: velourReadinessObj.score,
+    readinessStatus: velourReadinessObj.level,
+  };
+  const velourReport = buildFinalReport(
+    {
+      name: 'Velour Apparel E-Commerce Store',
+      clientName: 'Velour Studio',
+      category: 'Web Development',
+      projectType: 'Team',
+      expectedTimeline: '1 Month',
+      originalRequest: reqVelour,
+      requestWordCount: countWords(reqVelour),
+      additionalContext: 'Brand guidelines and product photography are already prepared in Figma.',
+      requirements: velourRequirements,
+      assumptions: velourAssumptions,
+      estimation: velourEstimation,
+      roadmap: velourRoadmap,
+      readiness: velourReadinessObj,
+      readinessScore: velourReadinessObj.score,
+      readinessStatus: velourReadinessObj.level,
+    },
+    { generatedBy: 'demo-compiler' }
+  );
 
   const velourHistory = [
     {
@@ -292,9 +376,75 @@ Would love something warm, calm, and easy to use on mobile.`;
     additionalContext: 'Owner currently uses Instagram DMs and a shared Google Calendar.',
     requirements: calmNestRequirements,
   });
-  const calmNestReadiness = recalculateReadinessFromRequirements(
-    calmNestRequirements,
-    calmNestAssumptions
+  const calmNestEstimation = calculateProjectEstimation(
+    {
+      name: 'CalmNest Studio Booking Portal',
+      category: 'UI/UX Design',
+      projectType: 'Individual',
+      originalRequest: reqCalmNest,
+      additionalContext: 'Owner currently uses Instagram DMs and a shared Google Calendar.',
+      requirements: calmNestRequirements,
+      assumptions: calmNestAssumptions,
+    },
+    { hourlyRateInr: 1000, teamSize: 1, selectedScenario: 'recommended' },
+    'demo-calculator'
+  );
+  const calmNestRoadmap = generateProjectRoadmap({
+    name: 'CalmNest Studio Booking Portal',
+    requirements: calmNestRequirements,
+    assumptions: calmNestAssumptions,
+    estimation: calmNestEstimation,
+  });
+  const calmNestReadinessObj = calculateProjectReadiness(
+    {
+      name: 'CalmNest Studio Booking Portal',
+      category: 'UI/UX Design',
+      originalRequest: reqCalmNest,
+      requirements: calmNestRequirements,
+      assumptions: calmNestAssumptions,
+      estimation: calmNestEstimation,
+      roadmap: calmNestRoadmap,
+    },
+    {
+      previousReadiness: {
+        score: 48,
+        level: 'Needs Improvement',
+        scoreHistory: [
+          {
+            score: 48,
+            level: 'Needs Improvement',
+            trigger: 'initial_intake',
+            recordedAt: daysAgo(3),
+          },
+        ],
+      },
+      trigger: 'full_evaluation',
+      generatedBy: 'demo-evaluator',
+    }
+  );
+  const calmNestReadiness = {
+    readinessScore: calmNestReadinessObj.score,
+    readinessStatus: calmNestReadinessObj.level,
+  };
+  const calmNestReport = buildFinalReport(
+    {
+      name: 'CalmNest Studio Booking Portal',
+      clientName: 'CalmNest Pilates',
+      category: 'UI/UX Design',
+      projectType: 'Individual',
+      expectedTimeline: '1–2 Weeks',
+      originalRequest: reqCalmNest,
+      requestWordCount: countWords(reqCalmNest),
+      additionalContext: 'Owner currently uses Instagram DMs and a shared Google Calendar.',
+      requirements: calmNestRequirements,
+      assumptions: calmNestAssumptions,
+      estimation: calmNestEstimation,
+      roadmap: calmNestRoadmap,
+      readiness: calmNestReadinessObj,
+      readinessScore: calmNestReadinessObj.score,
+      readinessStatus: calmNestReadinessObj.level,
+    },
+    { generatedBy: 'demo-compiler' }
   );
 
   const calmNestHistory = [
@@ -333,6 +483,10 @@ No login system mentioned yet—just wondering if two founders can share it secu
       briefSaved: true,
       requirements: velourRequirements,
       assumptions: velourAssumptions,
+      estimation: velourEstimation,
+      roadmap: velourRoadmap,
+      readiness: velourReadinessObj,
+      finalReport: velourReport,
       classificationHistory: velourHistory,
       submittedAt: daysAgo(6),
       createdAt: daysAgo(6),
@@ -408,6 +562,10 @@ No login system mentioned yet—just wondering if two founders can share it secu
       briefSaved: true,
       requirements: calmNestRequirements,
       assumptions: calmNestAssumptions,
+      estimation: calmNestEstimation,
+      roadmap: calmNestRoadmap,
+      readiness: calmNestReadinessObj,
+      finalReport: calmNestReport,
       classificationHistory: calmNestHistory,
       submittedAt: daysAgo(4),
       createdAt: daysAgo(4),
@@ -474,6 +632,10 @@ No login system mentioned yet—just wondering if two founders can share it secu
       briefSaved: false,
       requirements: [],
       assumptions: [],
+      estimation: null,
+      roadmap: null,
+      readiness: null,
+      finalReport: null,
       classificationHistory: [],
       submittedAt: daysAgo(1),
       createdAt: daysAgo(1),
@@ -498,6 +660,10 @@ No login system mentioned yet—just wondering if two founders can share it secu
       briefSaved: false,
       requirements: [],
       assumptions: [],
+      estimation: null,
+      roadmap: null,
+      readiness: null,
+      finalReport: null,
       classificationHistory: [],
       submittedAt: null,
       createdAt: daysAgo(0.5),
@@ -604,6 +770,34 @@ export function buildDemoProjectAnalysis(project) {
     requirements,
     assumptions
   );
+  const estimation = calculateProjectEstimation(
+    { ...project, requirements, assumptions },
+    {},
+    'demo-calculator'
+  );
+  const roadmap = generateProjectRoadmap({
+    ...project,
+    requirements,
+    assumptions,
+    estimation,
+  });
+  const readiness = calculateProjectReadiness(
+    { ...project, requirements, assumptions, estimation, roadmap },
+    { trigger: 'demo_analysis', generatedBy: 'demo-evaluator' }
+  );
+  const finalReport = buildFinalReport(
+    {
+      ...project,
+      requirements,
+      assumptions,
+      estimation,
+      roadmap,
+      readiness,
+      readinessScore: readiness.score,
+      readinessStatus: readiness.level,
+    },
+    { generatedBy: 'demo-compiler' }
+  );
   const historyEntries = requirements.map((item) =>
     createHistoryEntry({
       requirementId: item.id,
@@ -661,10 +855,14 @@ export function buildDemoProjectAnalysis(project) {
       'QA verification and handoff documentation',
     ],
     __meta: {
-      score: readinessScore ?? 60,
-      readinessStatus: readinessStatus || 'Needs Clarification',
+      score: readiness.score,
+      readinessStatus: readiness.level,
       requirements,
       assumptions,
+      estimation,
+      roadmap,
+      readiness,
+      finalReport,
       historyEntries,
     },
   };

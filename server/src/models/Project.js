@@ -24,6 +24,9 @@ export const ANALYSIS_STATUSES = ['draft', 'pending', 'in_progress', 'completed'
 
 export const READINESS_STATUSES = [
   'Not Ready',
+  'Needs Improvement',
+  'Almost Ready',
+  'Ready for Development',
   'Needs Clarification',
   'Nearly Ready',
   'Ready',
@@ -295,6 +298,18 @@ const projectSchema = new mongoose.Schema(
       default: [],
     },
     estimation: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    roadmap: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    readiness: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    finalReport: {
       type: mongoose.Schema.Types.Mixed,
       default: null,
     },

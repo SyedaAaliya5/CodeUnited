@@ -16,7 +16,11 @@ import { AuthAlert } from '../../components/auth/index.js';
 import { Button, Card, StatusBadge } from '../../components/common/index.js';
 import { AnalysisSteps, DemoAnalysisPanel } from '../../components/projects/index.js';
 import { AssumptionSimulatorModule } from '../../components/assumptions/index.js';
+import { ProjectEstimationModule } from '../../components/estimation/index.js';
+import { ProjectReadinessModule } from '../../components/readiness/index.js';
+import { FinalReportModule } from '../../components/report/index.js';
 import { RequirementClassificationModule } from '../../components/requirements/index.js';
+import { ProjectRoadmapModule } from '../../components/roadmap/index.js';
 import { formatShortDate } from '../../data/dashboardContent.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { DashboardLayout } from '../../layouts/index.js';
@@ -217,6 +221,13 @@ export function ProjectDetailsPage() {
             ) : !isDraft ? (
               <div className="space-y-6">
                 <Card className="p-5 sm:p-6">
+                  <ProjectReadinessModule
+                    project={project}
+                    isDemo={Boolean(user?.isDemo)}
+                    onProjectUpdated={setProject}
+                  />
+                </Card>
+                <Card className="p-5 sm:p-6">
                   <RequirementClassificationModule
                     project={project}
                     isDemo={Boolean(user?.isDemo)}
@@ -225,6 +236,27 @@ export function ProjectDetailsPage() {
                 </Card>
                 <Card className="p-5 sm:p-6">
                   <AssumptionSimulatorModule
+                    project={project}
+                    isDemo={Boolean(user?.isDemo)}
+                    onProjectUpdated={setProject}
+                  />
+                </Card>
+                <Card className="p-5 sm:p-6">
+                  <ProjectEstimationModule
+                    project={project}
+                    isDemo={Boolean(user?.isDemo)}
+                    onProjectUpdated={setProject}
+                  />
+                </Card>
+                <Card className="p-5 sm:p-6">
+                  <ProjectRoadmapModule
+                    project={project}
+                    isDemo={Boolean(user?.isDemo)}
+                    onProjectUpdated={setProject}
+                  />
+                </Card>
+                <Card className="p-5 sm:p-6">
+                  <FinalReportModule
                     project={project}
                     isDemo={Boolean(user?.isDemo)}
                     onProjectUpdated={setProject}

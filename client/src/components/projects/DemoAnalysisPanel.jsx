@@ -1,8 +1,12 @@
 import {
   CheckCircle2,
   FileQuestion,
+  FileText,
+  Gauge,
+  IndianRupee,
   Layers,
   ListChecks,
+  Map,
   SearchCheck,
   ShieldAlert,
   Sparkles,
@@ -10,14 +14,22 @@ import {
 import { useState } from 'react';
 import { Card, StatusBadge } from '../common/index.js';
 import { AssumptionSimulatorModule } from '../assumptions/index.js';
+import { ProjectEstimationModule } from '../estimation/index.js';
+import { ProjectReadinessModule } from '../readiness/index.js';
+import { FinalReportModule } from '../report/index.js';
 import { RequirementClassificationModule } from '../requirements/index.js';
+import { ProjectRoadmapModule } from '../roadmap/index.js';
 
 const TABS = [
+  { id: 'readiness', label: 'Readiness Score', icon: Gauge },
   { id: 'requirements', label: 'Classification & Evidence', icon: SearchCheck },
   { id: 'assumptions', label: 'Assumption Simulator', icon: Sparkles },
+  { id: 'estimation', label: 'Cost & Time (₹)', icon: IndianRupee },
+  { id: 'roadmap', label: 'Roadmap & Tasks', icon: Map },
   { id: 'risks', label: 'Impact & Risks', icon: ShieldAlert },
   { id: 'questions', label: 'Questions & Deliverables', icon: FileQuestion },
   { id: 'skills', label: 'Skill-to-Scope Match', icon: Layers },
+  { id: 'report', label: 'Final Report', icon: FileText },
 ];
 
 const SEVERITY_TONE = {
@@ -111,6 +123,15 @@ export function DemoAnalysisPanel({
 
       {/* Tab Content */}
       <div className="p-5 sm:p-6">
+        {activeTab === 'readiness' && (
+          <ProjectReadinessModule
+            project={project}
+            isDemo={isDemo}
+            onProjectUpdated={onProjectUpdated}
+            onJumpToTab={setActiveTab}
+          />
+        )}
+
         {activeTab === 'requirements' && (
           <RequirementClassificationModule
             project={project}
@@ -125,6 +146,22 @@ export function DemoAnalysisPanel({
             isDemo={isDemo}
             onProjectUpdated={onProjectUpdated}
             onJumpToRequirement={() => setActiveTab('requirements')}
+          />
+        )}
+
+        {activeTab === 'estimation' && (
+          <ProjectEstimationModule
+            project={project}
+            isDemo={isDemo}
+            onProjectUpdated={onProjectUpdated}
+          />
+        )}
+
+        {activeTab === 'roadmap' && (
+          <ProjectRoadmapModule
+            project={project}
+            isDemo={isDemo}
+            onProjectUpdated={onProjectUpdated}
           />
         )}
 
@@ -225,6 +262,14 @@ export function DemoAnalysisPanel({
               ))}
             </div>
           </div>
+        )}
+
+        {activeTab === 'report' && (
+          <FinalReportModule
+            project={project}
+            isDemo={isDemo}
+            onProjectUpdated={onProjectUpdated}
+          />
         )}
       </div>
     </Card>

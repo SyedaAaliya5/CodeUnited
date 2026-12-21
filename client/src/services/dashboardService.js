@@ -45,4 +45,34 @@ export const dashboardService = {
   updateAssumption(id, assumptionId, payload) {
     return apiClient.patch(`/projects/${id}/assumptions/${assumptionId}`, payload);
   },
+  generateEstimation(id, payload = {}) {
+    return apiClient.post(`/projects/${id}/estimation/generate`, payload);
+  },
+  updateEstimation(id, payload) {
+    return apiClient.patch(`/projects/${id}/estimation`, payload);
+  },
+  generateRoadmap(id, payload = { preserveManualEdits: true }) {
+    return apiClient.post(`/projects/${id}/roadmap/generate`, payload);
+  },
+  addRoadmapTask(id, payload) {
+    return apiClient.post(`/projects/${id}/roadmap/tasks`, payload);
+  },
+  updateRoadmapTask(id, taskId, payload) {
+    return apiClient.patch(`/projects/${id}/roadmap/tasks/${taskId}`, payload);
+  },
+  deleteRoadmapTask(id, taskId) {
+    return apiClient.delete(`/projects/${id}/roadmap/tasks/${taskId}`);
+  },
+  evaluateReadiness(id) {
+    return apiClient.post(`/projects/${id}/readiness/evaluate`);
+  },
+  toggleReadinessChecklist(id, itemKey, completed) {
+    return apiClient.patch(`/projects/${id}/readiness/checklist/${itemKey}`, { completed });
+  },
+  generateFinalReport(id, payload = { preserveEdits: true }) {
+    return apiClient.post(`/projects/${id}/report/generate`, payload);
+  },
+  updateFinalReport(id, payload) {
+    return apiClient.patch(`/projects/${id}/report`, payload);
+  },
 };
