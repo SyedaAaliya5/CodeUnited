@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@theme {
+  /* Deep Forest Green (brand dark anchors) */
+  --color-forest-950: #061c15;
+  --color-forest-900: #0b2e22;
+  --color-forest-800: #103d2e;
+  --color-forest-700: #154d3a;
+  --color-forest-600: #1b6149;
+
+  /* Emerald Green (primary accent) */
+  --color-emerald-brand: #059669;
+  --color-emerald-hover: #047857;
+  --color-emerald-bright: #10b981;
+  --color-emerald-soft: #ecfdf5;
+  --color-emerald-tint: #f2fbf7;
+  --color-emerald-border: #a7f3d0;
+
+  /* Soft Warm Ivory, Clean White & Neutral Greys */
+  --color-canvas: #faf8f4;
+  --color-surface: #ffffff;
+  --color-surface-ivory: #f6f3ec;
+  --color-surface-muted: #f0ede4;
+  --color-border-subtle: #e5e2d9;
+  --color-border-strong: #d2cec2;
+  --color-ink: #171c19;
+  --color-ink-secondary: #48504b;
+  --color-ink-muted: #6c736e;
+
+  /* Semantic Status */
+  --color-status-amber-bg: #fef8eb;
+  --color-status-amber-text: #8c5a0d;
+  --color-status-amber-border: #f0dca9;
+  --color-status-red-bg: #fef2f2;
+  --color-status-red-text: #991b1b;
+  --color-status-red-border: #fecaca;
+
+  /* Typography */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  /* Refined Shadows */
+  --shadow-card: 0 1px 2px rgba(11, 46, 34, 0.04), 0 1px 3px rgba(11, 46, 34, 0.02);
+  --shadow-card-hover: 0 10px 28px -8px rgba(11, 46, 34, 0.09), 0 2px 6px rgba(11, 46, 34, 0.04);
+  --shadow-mockup: 0 24px 60px -18px rgba(11, 46, 34, 0.16), 0 4px 16px -4px rgba(11, 46, 34, 0.06);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  * {
+    border-color: var(--color-border-subtle);
+  }
+}
+
+/* Subtle dot grid backdrop for hero & architectural surfaces */
+.bg-subtle-grid {
+  background-image: radial-gradient(rgba(11, 46, 34, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.bg-forest-grid {
+  background-image: radial-gradient(rgba(167, 243, 208, 0.1) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Hero entrance & scroll reveal animations */
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-hero-in {
+  animation: heroFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reveal-base {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-hero-in,
+  .reveal-base {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
