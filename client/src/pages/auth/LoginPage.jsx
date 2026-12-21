@@ -1,4 +1,4 @@
-import { ArrowRight, Loader2, Mail, PlayCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, KeyRound, Loader2, Mail, PlayCircle, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthAlert, AuthInput, PasswordInput } from '../../components/auth/index.js';
@@ -10,7 +10,7 @@ import { extractFieldErrors } from '../../utils/passwordStrength.js';
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, demoLogin } = useAuth();
+  const { login, verifyTwoFactorLogin, demoLogin } = useAuth();
   const resetSuccess = location.state?.resetSuccess;
   const redirectPath = location.state?.from || '/dashboard';
 
@@ -23,6 +23,9 @@ export function LoginPage() {
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [twoFactorState, setTwoFactorState] = useState(null); // { challengeToken, rememberMe }
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
   const handleChange = (field) => (event) => {
     const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
@@ -58,6 +61,15 @@ export function LoginPage() {
         password: form.password,
         rememberMe: form.rememberMe,
       });
+      if (response.data?.requires2FA) {
+        setTwoFactorState({
+          challengeToken: response.data.challengeToken,
+          rememberMe: Boolean(response.data.rememberMe),
+        });
+        setTwoFactorCode('');
+        setUseRecoveryCode(false);
+        return;
+      }
       const loggedInUser = response.data?.user;
       if (loggedInUser && !loggedInUser.profileCompleted && !location.state?.from) {
         navigate('/profile-setup', { replace: true });
@@ -81,6 +93,37 @@ export function LoginPage() {
         setFieldErrors(serverFields);
       }
       setFormError(err.message || 'Unable to sign in. Please check your credentials.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVerify2FA = async (event) => {
+    event.preventDefault();
+    if (!twoFactorCode.trim()) {
+      setFormError(useRecoveryCode ? 'Enter a recovery code.' : 'Enter your 6-digit authenticator code.');
+      return;
+    }
+    setSubmitting(true);
+    setFormError('');
+    try {
+      const response = await verifyTwoFactorLogin({
+        challengeToken: twoFactorState.challengeToken,
+        code: twoFactorCode.trim(),
+        isRecoveryCode: useRecoveryCode,
+        rememberMe: twoFactorState.rememberMe,
+      });
+      const loggedInUser = response.data?.user;
+      if (loggedInUser && !loggedInUser.profileCompleted && !location.state?.from) {
+        navigate('/profile-setup', { replace: true });
+      } else {
+        navigate(redirectPath, { replace: true });
+      }
+    } catch (err) {
+      if (err.code === '2FA_CHALLENGE_EXPIRED') {
+        setTwoFactorState(null);
+      }
+      setFormError(err.message || 'Verification failed. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -119,7 +162,79 @@ export function LoginPage() {
       </div>
 
       <Card className="p-6 sm:p-7">
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {twoFactorState ? (
+          <form onSubmit={handleVerify2FA} noValidate className="space-y-4">
+            <div className="flex items-center gap-2.5 rounded-xl border border-emerald-border bg-emerald-tint p-3.5 text-forest-900">
+              <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-brand" />
+              <div>
+                <p className="text-sm font-semibold">Two-Factor Verification</p>
+                <p className="text-xs text-ink-secondary">
+                  {useRecoveryCode
+                    ? 'Enter one of your single-use recovery codes (e.g. ABCD-1234).'
+                    : 'Enter the 6-digit code from Google Authenticator or your authenticator app.'}
+                </p>
+              </div>
+            </div>
+
+            {formError && <AuthAlert tone="error">{formError}</AuthAlert>}
+
+            <AuthInput
+              id="login-2fa-code"
+              name="code"
+              type="text"
+              label={useRecoveryCode ? 'Recovery Code' : 'Authenticator Code'}
+              placeholder={useRecoveryCode ? 'ABCD-1234' : '000000'}
+              autoComplete="one-time-code"
+              icon={KeyRound}
+              value={twoFactorCode}
+              onChange={(e) => {
+                setTwoFactorCode(e.target.value);
+                if (formError) setFormError('');
+              }}
+              required
+            />
+
+            <Button type="submit" variant="primary" size="lg" disabled={submitting} className="w-full">
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Verifying...
+                </>
+              ) : (
+                <>
+                  Verify &amp; Sign In
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </Button>
+
+            <div className="flex items-center justify-between pt-1 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setUseRecoveryCode((prev) => !prev);
+                  setTwoFactorCode('');
+                  setFormError('');
+                }}
+                className="font-semibold text-emerald-hover hover:underline cursor-pointer"
+              >
+                {useRecoveryCode ? 'Use 6-digit app code' : 'Use a recovery code'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTwoFactorState(null);
+                  setTwoFactorCode('');
+                  setFormError('');
+                }}
+                className="inline-flex items-center gap-1 font-medium text-ink-muted hover:text-forest-900 cursor-pointer"
+              >
+                <ArrowLeft className="h-3 w-3" /> Back to login
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {resetSuccess && (
             <AuthAlert tone="success">
               Your password has been updated. You can now sign in with your new password.
@@ -193,7 +308,8 @@ export function LoginPage() {
               </>
             )}
           </Button>
-        </form>
+          </form>
+        )}
 
         {/* Demo Account Access */}
         <div className="my-5 flex items-center gap-3">

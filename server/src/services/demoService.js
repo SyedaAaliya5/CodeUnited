@@ -757,6 +757,14 @@ export function deleteDemoSession(sessionId) {
 }
 
 /**
+ * Returns only the count of currently active demo sessions (no private session data).
+ */
+export function getActiveDemoSessionCount() {
+  pruneExpiredSessions();
+  return demoSessions.size;
+}
+
+/**
  * Generates a deterministic, quote-backed sample analysis (including Confirmed,
  * Unclear, and Missing requirements + history) for a DEMO project ONLY.
  */

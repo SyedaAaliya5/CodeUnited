@@ -82,6 +82,7 @@ export function exportRoadmapPdf(project, roadmap) {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
   <title>BriefReady AI Roadmap – ${esc(project.name)}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #171c19; background: #fff; margin: 0; padding: 28px; }

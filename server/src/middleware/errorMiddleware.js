@@ -1,3 +1,4 @@
+import { sanitizeMongoErrorMessage } from '../config/db.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -22,6 +23,22 @@ function normalizeError(err) {
       message: item.message,
     }));
     return new ApiError(400, 'Database validation failed.', details, 'DB_VALIDATION_ERROR');
+  }
+
+  // MongoDB / Mongoose connectivity & network failures (never leak credentials)
+  if (
+    err.name === 'MongooseServerSelectionError' ||
+    err.name === 'MongoNetworkError' ||
+    err.name === 'MongoNetworkTimeoutError' ||
+    err.name === 'MongoNotConnectedError' ||
+    err.name === 'MongoServerSelectionError'
+  ) {
+    return new ApiError(
+      503,
+      'Database service is temporarily unavailable. Please try again in a moment.',
+      null,
+      'DB_UNAVAILABLE'
+    );
   }
 
   // MongoDB duplicate key
@@ -50,7 +67,9 @@ function normalizeError(err) {
 
   return new ApiError(
     err.statusCode ?? 500,
-    env.isProduction ? 'An unexpected server error occurred.' : err.message || 'Internal server error.',
+    env.isProduction
+      ? 'An unexpected server error occurred.'
+      : sanitizeMongoErrorMessage(err.message || 'Internal server error.'),
     null,
     'INTERNAL_ERROR'
   );

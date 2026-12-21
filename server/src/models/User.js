@@ -20,6 +20,86 @@ const passwordResetSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const recoveryCodeSchema = new mongoose.Schema(
+  {
+    codeHash: { type: String, required: true },
+    usedAt: { type: Date, default: null },
+  },
+  { _id: false }
+);
+
+const twoFactorSchema = new mongoose.Schema(
+  {
+    enabled: { type: Boolean, default: false },
+    pendingSecretEnc: { type: String, default: null, select: false },
+    secretEnc: { type: String, default: null, select: false },
+    enabledAt: { type: Date, default: null },
+    recoveryCodes: { type: [recoveryCodeSchema], default: [], select: false },
+  },
+  { _id: false }
+);
+
+const sessionEntrySchema = new mongoose.Schema(
+  {
+    jti: { type: String, required: true },
+    ip: { type: String, default: null, maxlength: 64 },
+    userAgent: { type: String, default: null, maxlength: 256 },
+    createdAt: { type: Date, default: Date.now },
+    lastSeenAt: { type: Date, default: Date.now },
+    expiresAt: { type: Date, default: null },
+  },
+  { _id: false }
+);
+
+const subscriptionSchema = new mongoose.Schema(
+  {
+    plan: { type: String, enum: ['free', 'pro', 'agency', 'enterprise'], default: 'free' },
+    billingCycle: { type: String, enum: ['monthly', 'annual'], default: 'monthly' },
+    status: {
+      type: String,
+      enum: ['active', 'trialing', 'canceled', 'expired'],
+      default: 'active',
+    },
+    currentPeriodStart: { type: Date, default: Date.now },
+    currentPeriodEnd: { type: Date, default: null },
+    canceledAt: { type: Date, default: null },
+    cancelAtPeriodEnd: { type: Boolean, default: false },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const usageSchema = new mongoose.Schema(
+  {
+    periodKey: { type: String, default: () => new Date().toISOString().slice(0, 7) },
+    analysesUsed: { type: Number, default: 0, min: 0 },
+    lastResetAt: { type: Date, default: Date.now },
+    featureUsage: {
+      requirementClassification: { type: Number, default: 0 },
+      assumptionSimulator: { type: Number, default: 0 },
+      costEstimation: { type: Number, default: 0 },
+      roadmap: { type: Number, default: 0 },
+      readiness: { type: Number, default: 0 },
+      finalReport: { type: Number, default: 0 },
+    },
+  },
+  { _id: false }
+);
+
+const authMetadataSchema = new mongoose.Schema(
+  {
+    lastLoginAt: { type: Date, default: null },
+    lastLoginIp: { type: String, default: null, maxlength: 64 },
+    lastLoginUserAgent: { type: String, default: null, maxlength: 256 },
+    lastLogoutAt: { type: Date, default: null },
+    passwordChangedAt: { type: Date, default: null },
+    failedLoginAttempts: { type: Number, default: 0, min: 0 },
+    lockUntil: { type: Date, default: null },
+    loginCount: { type: Number, default: 0, min: 0 },
+  },
+  { _id: false }
+);
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -46,6 +126,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: ['user', 'admin'],
       default: 'user',
+    },
+    accountStatus: {
+      type: String,
+      enum: ['pending_verification', 'active', 'suspended', 'deactivated'],
+      default: 'pending_verification',
     },
     termsAccepted: {
       type: Boolean,
@@ -84,6 +169,26 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    authMetadata: {
+      type: authMetadataSchema,
+      default: () => ({}),
+    },
+    subscription: {
+      type: subscriptionSchema,
+      default: () => ({}),
+    },
+    usage: {
+      type: usageSchema,
+      default: () => ({}),
+    },
+    twoFactor: {
+      type: twoFactorSchema,
+      default: () => ({}),
+    },
+    activeSessions: {
+      type: [sessionEntrySchema],
+      default: [],
+    },
   },
   {
     timestamps: true,
@@ -96,11 +201,45 @@ const userSchema = new mongoose.Schema(
         delete ret.otp;
         delete ret.passwordReset;
         delete ret.tokenVersion;
+        if (ret.twoFactor) {
+          const codes = Array.isArray(ret.twoFactor.recoveryCodes)
+            ? ret.twoFactor.recoveryCodes
+            : undefined;
+          ret.twoFactor = {
+            enabled: Boolean(ret.twoFactor.enabled),
+            enabledAt: ret.twoFactor.enabledAt || null,
+            ...(codes
+              ? { recoveryCodesRemaining: codes.filter((c) => !c.usedAt).length }
+              : {}),
+          };
+        } else {
+          ret.twoFactor = { enabled: false, enabledAt: null };
+        }
+        ret.activeSessionCount = Array.isArray(ret.activeSessions) ? ret.activeSessions.length : 0;
+        delete ret.activeSessions;
+        if (ret.authMetadata) {
+          ret.authMetadata = {
+            lastLoginAt: ret.authMetadata.lastLoginAt || ret.lastLoginAt || null,
+            lastLogoutAt: ret.authMetadata.lastLogoutAt || null,
+            passwordChangedAt: ret.authMetadata.passwordChangedAt || null,
+            loginCount: ret.authMetadata.loginCount ?? 0,
+          };
+        }
         return ret;
       },
     },
   }
 );
+
+// Explicit indexes for fast, safe lookups (email unique index is declared on the field above)
+userSchema.index({ accountStatus: 1, createdAt: -1 });
+userSchema.index({ role: 1 });
+userSchema.index({ 'passwordReset.tokenHash': 1 }, { sparse: true });
+
+userSchema.methods.isAccountLocked = function isAccountLocked() {
+  if (!this.authMetadata?.lockUntil) return false;
+  return new Date(this.authMetadata.lockUntil).getTime() > Date.now();
+};
 
 userSchema.methods.comparePassword = async function comparePassword(candidatePassword) {
   return bcrypt.compare(candidatePassword, this.passwordHash);

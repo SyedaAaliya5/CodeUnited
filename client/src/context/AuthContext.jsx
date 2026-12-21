@@ -33,10 +33,30 @@ export function AuthProvider({ children }) {
   const login = useCallback(
     async (credentials) => {
       const response = await authService.login(credentials);
+      if (response.data?.requires2FA) {
+        return response;
+      }
       establishSession({
         user: response.data?.user,
         token: response.data?.token,
         rememberMe: Boolean(credentials.rememberMe),
+      });
+      return response;
+    },
+    [establishSession]
+  );
+
+  const verifyTwoFactorLogin = useCallback(
+    async ({ challengeToken, code, isRecoveryCode = false, rememberMe = false }) => {
+      const response = await authService.verifyTwoFactorLogin({
+        challengeToken,
+        code,
+        isRecoveryCode,
+      });
+      establishSession({
+        user: response.data?.user,
+        token: response.data?.token,
+        rememberMe: Boolean(response.data?.rememberMe ?? rememberMe),
       });
       return response;
     },
@@ -88,13 +108,14 @@ export function AuthProvider({ children }) {
       isDemo: Boolean(user?.isDemo),
       isLoading,
       login,
+      verifyTwoFactorLogin,
       demoLogin,
       verifyEmail,
       logout,
       updateUser,
       refreshSession,
     }),
-    [user, isLoading, login, demoLogin, verifyEmail, logout, updateUser, refreshSession]
+    [user, isLoading, login, verifyTwoFactorLogin, demoLogin, verifyEmail, logout, updateUser, refreshSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

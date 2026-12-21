@@ -28,10 +28,26 @@ const envSchema = z.object({
     .transform((val) => (val.startsWith('/') ? val.replace(/\/+$/, '') : `/${val.replace(/\/+$/, '')}`)),
   CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
   APP_CLIENT_URL: z.string().trim().url().default('http://localhost:5173'),
-  MONGODB_URI: z.string().trim().optional().default(''),
+  MONGODB_URI: z
+    .string()
+    .trim()
+    .optional()
+    .default('')
+    .refine(
+      (val) => val === '' || /^mongodb(\+srv)?:\/\//i.test(val),
+      'MONGODB_URI must start with mongodb:// or mongodb+srv://'
+    ),
+  MONGODB_DB_NAME: z.string().trim().optional().default(''),
+  MONGODB_MAX_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(10),
+  MONGODB_MIN_POOL_SIZE: z.coerce.number().int().min(0).max(50).default(2),
+  MONGODB_SERVER_SELECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(5000),
+  MONGODB_CONNECT_RETRIES: z.coerce.number().int().min(1).max(10).default(3),
+  MONGODB_RETRY_DELAY_MS: z.coerce.number().int().min(200).max(30000).default(2000),
   JWT_SECRET: z.string().trim().min(1, 'JWT_SECRET is required'),
   JWT_EXPIRES_IN: z.string().trim().default('1d'),
   JWT_REMEMBER_EXPIRES_IN: z.string().trim().default('30d'),
+  COOKIE_SECURE: z.enum(['auto', 'true', 'false']).default('auto'),
+  COOKIE_SAME_SITE: z.enum(['auto', 'strict', 'lax', 'none']).default('auto'),
   OTP_EXPIRES_MINUTES: z.coerce.number().int().positive().max(60).default(10),
   OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(15).max(600).default(60),
   OTP_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(10).default(5),
@@ -48,6 +64,10 @@ const envSchema = z.object({
   LLM_BASE_URL: z.string().trim().url().default('https://api.openai.com/v1'),
   LLM_MODEL: z.string().trim().default('gpt-4o-mini'),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
+  RAZORPAY_MODE: z.enum(['test', 'live']).default('test'),
+  RAZORPAY_KEY_ID: z.string().trim().optional().default(''),
+  RAZORPAY_KEY_SECRET: z.string().trim().optional().default(''),
+  RAZORPAY_WEBHOOK_SECRET: z.string().trim().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -69,6 +89,32 @@ if (rawEnv.NODE_ENV === 'production' && rawEnv.JWT_SECRET.length < 32) {
 
 const smtpConfigured = Boolean(rawEnv.SMTP_HOST && rawEnv.SMTP_USER && rawEnv.SMTP_PASS);
 
+const cookieSameSite =
+  rawEnv.COOKIE_SAME_SITE === 'auto'
+    ? rawEnv.NODE_ENV === 'production'
+      ? 'strict'
+      : 'lax'
+    : rawEnv.COOKIE_SAME_SITE;
+
+const cookieSecure =
+  rawEnv.COOKIE_SECURE === 'auto'
+    ? rawEnv.NODE_ENV === 'production' || cookieSameSite === 'none'
+    : rawEnv.COOKIE_SECURE === 'true';
+
+if (cookieSameSite === 'none' && !cookieSecure) {
+  console.error(
+    'Invalid environment configuration:\n  - COOKIE_SECURE must be true when COOKIE_SAME_SITE=none.'
+  );
+  process.exit(1);
+}
+
+if (rawEnv.MONGODB_MIN_POOL_SIZE > rawEnv.MONGODB_MAX_POOL_SIZE) {
+  console.error(
+    'Invalid environment configuration:\n  - MONGODB_MIN_POOL_SIZE cannot exceed MONGODB_MAX_POOL_SIZE.'
+  );
+  process.exit(1);
+}
+
 export const env = Object.freeze({
   nodeEnv: rawEnv.NODE_ENV,
   isProduction: rawEnv.NODE_ENV === 'production',
@@ -81,10 +127,23 @@ export const env = Object.freeze({
     .filter(Boolean),
   appClientUrl: rawEnv.APP_CLIENT_URL.replace(/\/+$/, ''),
   mongodbUri: rawEnv.MONGODB_URI,
+  db: Object.freeze({
+    uri: rawEnv.MONGODB_URI,
+    dbName: rawEnv.MONGODB_DB_NAME || undefined,
+    maxPoolSize: rawEnv.MONGODB_MAX_POOL_SIZE,
+    minPoolSize: rawEnv.MONGODB_MIN_POOL_SIZE,
+    serverSelectionTimeoutMS: rawEnv.MONGODB_SERVER_SELECTION_TIMEOUT_MS,
+    connectRetries: rawEnv.MONGODB_CONNECT_RETRIES,
+    retryDelayMs: rawEnv.MONGODB_RETRY_DELAY_MS,
+  }),
   jwt: Object.freeze({
     secret: rawEnv.JWT_SECRET,
     expiresIn: rawEnv.JWT_EXPIRES_IN,
     rememberExpiresIn: rawEnv.JWT_REMEMBER_EXPIRES_IN,
+  }),
+  cookie: Object.freeze({
+    secure: cookieSecure,
+    sameSite: cookieSameSite,
   }),
   auth: Object.freeze({
     otpExpiresMinutes: rawEnv.OTP_EXPIRES_MINUTES,
@@ -109,5 +168,13 @@ export const env = Object.freeze({
     model: rawEnv.LLM_MODEL,
     timeoutMs: rawEnv.LLM_TIMEOUT_MS,
     isConfigured: Boolean(rawEnv.LLM_API_KEY),
+  }),
+  razorpay: Object.freeze({
+    mode: rawEnv.RAZORPAY_MODE,
+    keyId: rawEnv.RAZORPAY_KEY_ID,
+    keySecret: rawEnv.RAZORPAY_KEY_SECRET,
+    webhookSecret: rawEnv.RAZORPAY_WEBHOOK_SECRET,
+    isConfigured: Boolean(rawEnv.RAZORPAY_KEY_ID && rawEnv.RAZORPAY_KEY_SECRET),
+    webhookConfigured: Boolean(rawEnv.RAZORPAY_WEBHOOK_SECRET),
   }),
 });

@@ -8,9 +8,12 @@ import {
   PlusCircle,
   ReceiptText,
   SearchCheck,
+  Shield,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   UserCog,
+  CreditCard,
 } from 'lucide-react';
 
 export const SIDEBAR_NAV_ITEMS = [
@@ -18,9 +21,17 @@ export const SIDEBAR_NAV_ITEMS = [
   { label: 'New Project Analysis', to: '/projects/new', icon: PlusCircle },
   { label: 'My Projects', to: '/projects', icon: FolderKanban },
   { label: 'Project Briefs', to: '/briefs', icon: FileText },
+  { label: 'Subscription & Billing', to: '/billing', icon: CreditCard },
   { label: 'Profile Settings', to: '/profile-setup', icon: UserCog },
+  { label: 'Security & 2FA', to: '/settings/security', icon: ShieldCheck },
   { label: 'Help and Support', to: '/help', icon: HelpCircle },
 ];
+
+export const ADMIN_NAV_ITEM = {
+  label: 'Admin Dashboard',
+  to: '/admin',
+  icon: Shield,
+};
 
 export const QUICK_ACCESS_TOOLS = [
   {

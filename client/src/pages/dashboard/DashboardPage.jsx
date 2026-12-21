@@ -1,6 +1,7 @@
 import {
   CheckCircle2,
   Clock,
+  CreditCard,
   FileText,
   FolderKanban,
   Loader2,
@@ -20,6 +21,7 @@ import {
 import { useAuth } from '../../hooks/useAuth.js';
 import { DashboardLayout } from '../../layouts/index.js';
 import { dashboardService } from '../../services/dashboardService.js';
+import { billingService } from '../../services/billingService.js';
 
 export function DashboardPage() {
   const { user, updateUser } = useAuth();
@@ -29,6 +31,7 @@ export function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [summary, setSummary] = useState(null);
+  const [subscription, setSubscription] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -62,6 +65,13 @@ export function DashboardPage() {
   useEffect(() => {
     loadSummary(debouncedQuery);
   }, [debouncedQuery, loadSummary]);
+
+  useEffect(() => {
+    billingService
+      .getMyBilling()
+      .then((res) => setSubscription(res.data?.subscription || null))
+      .catch(() => {});
+  }, []);
 
   const stats = summary?.stats || {
     totalProjects: 0,
@@ -177,6 +187,40 @@ export function DashboardPage() {
                 tone="forest"
               />
             </section>
+
+            {/* Subscription & Usage Banner */}
+            {subscription && (
+              <Card className="flex flex-wrap items-center justify-between gap-4 border-emerald-border bg-emerald-tint px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-900 text-emerald-border">
+                    <CreditCard className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-forest-900">
+                      {subscription.planName} Plan
+                      <span className="ml-2 text-xs font-medium capitalize text-emerald-hover">
+                        ({subscription.status})
+                      </span>
+                    </p>
+                    <p className="text-xs text-ink-secondary">
+                      {subscription.analysesLimit === null
+                        ? `${subscription.analysesUsed} analyses this month · Custom/Demo limit`
+                        : `${subscription.analysesUsed} / ${subscription.analysesLimit} monthly analyses used (${subscription.analysesRemaining} remaining)`}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button to="/billing" variant="secondary" size="sm">
+                    Manage Billing
+                  </Button>
+                  {subscription.planKey === 'free' && (
+                    <Button to="/pricing" variant="primary" size="sm">
+                      Upgrade Plan
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            )}
 
             {/* Recent Projects + Profile Completion */}
             <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">

@@ -8,12 +8,25 @@ dist/
 client/dist/
 build/
 
-# Environment files
+# Environment files & secrets
 .env
-.env.local
-.env.*.local
+.env.*
+*.env
 client/.env
 server/.env
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+
+# Uploaded files, backups & dumps
+uploads/
+server/uploads/
+*.bak
+*.sql
+*.dump
 
 # Keep example env templates
 !.env.example

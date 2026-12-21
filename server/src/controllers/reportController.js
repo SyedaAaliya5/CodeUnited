@@ -8,6 +8,7 @@ import {
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { validateSafeLogoValue } from '../utils/fileValidation.js';
 import { sanitizePlainText } from '../utils/security.js';
 
 function cleanText(val) {
@@ -44,15 +45,15 @@ export const updateReportSchema = z.object({
   logoDataUrl: z
     .string()
     .optional()
-    .refine(
-      (v) =>
-        v === undefined ||
-        v === '' ||
-        /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(v) ||
-        /^https?:\/\//i.test(v),
-      { message: 'Logo must be a PNG/JPEG/WEBP/GIF data URL or http(s) URL.' }
-    )
-    .pipe(z.string().max(1_500_000).optional()),
+    .superRefine((v, ctx) => {
+      const result = validateSafeLogoValue(v);
+      if (!result.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: result.message,
+        });
+      }
+    }),
   includedSections: z.record(z.boolean()).optional(),
   editedSections: z
     .object({

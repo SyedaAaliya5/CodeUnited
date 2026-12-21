@@ -2,12 +2,15 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   BenefitsSection,
+  FaqContactSection,
   FeaturesSection,
   FinalCtaSection,
   HeroSection,
   HowItWorksSection,
+  PricingPreviewSection,
   ProblemSection,
   SolutionSection,
+  WhoCanUseSection,
 } from '../components/landing/index.js';
 import { LandingLayout } from '../layouts/index.js';
 
@@ -32,7 +35,10 @@ export function HomePage() {
       <SolutionSection />
       <FeaturesSection />
       <HowItWorksSection />
+      <WhoCanUseSection />
       <BenefitsSection />
+      <PricingPreviewSection />
+      <FaqContactSection />
       <FinalCtaSection />
     </LandingLayout>
   );

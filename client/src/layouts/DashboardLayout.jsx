@@ -11,7 +11,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/index.js';
-import { getInitials, SIDEBAR_NAV_ITEMS } from '../data/dashboardContent.js';
+import { ADMIN_NAV_ITEM, getInitials, SIDEBAR_NAV_ITEMS } from '../data/dashboardContent.js';
 import { useAuth } from '../hooks/useAuth.js';
 
 export function DashboardLayout({
@@ -97,7 +97,10 @@ export function DashboardLayout({
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3.5 py-5" aria-label="Workspace navigation">
-        {SIDEBAR_NAV_ITEMS.map((item) => {
+        {[
+          ...SIDEBAR_NAV_ITEMS,
+          ...(user?.role === 'admin' && !user?.isDemo ? [ADMIN_NAV_ITEM] : []),
+        ].map((item) => {
           const Icon = item.icon;
           return (
             <NavLink

@@ -13,6 +13,9 @@ export const authService = {
   login(payload) {
     return apiClient.post('/auth/login', payload);
   },
+  verifyTwoFactorLogin(payload) {
+    return apiClient.post('/auth/login/2fa', payload);
+  },
   demoLogin() {
     return apiClient.post('/auth/demo');
   },

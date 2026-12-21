@@ -4,6 +4,8 @@ import { ProtectedRoute, PublicOnlyRoute } from './components/auth/index.js';
 import { ErrorBoundary } from './components/common/index.js';
 import { AuthProvider } from './context/AuthContext.jsx';
 import {
+  AdminDashboardPage,
+  BillingPage,
   DashboardPage,
   ForgotPasswordPage,
   HelpSupportPage,
@@ -11,10 +13,12 @@ import {
   LoginPage,
   MyProjectsPage,
   NewProjectPage,
+  PricingPage,
   ProfileSetupPage,
   ProjectBriefsPage,
   ProjectDetailsPage,
   ResetPasswordPage,
+  SecuritySettingsPage,
   SignUpPage,
   SystemStatusPage,
   ToolComingSoonPage,
@@ -40,8 +44,9 @@ export function App() {
         <BrowserRouter>
           <ScrollToTopOnRouteChange />
           <Routes>
-            {/* Public landing page (unchanged) */}
+            {/* Public landing page & pricing */}
             <Route path="/" element={<HomePage />} />
+            <Route path="/pricing" element={<PricingPage />} />
 
             {/* Authentication routes */}
             <Route
@@ -127,6 +132,30 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <HelpSupportPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/billing"
+              element={
+                <ProtectedRoute>
+                  <BillingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings/security"
+              element={
+                <ProtectedRoute>
+                  <SecuritySettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={['admin']} blockDemo>
+                  <AdminDashboardPage />
                 </ProtectedRoute>
               }
             />

@@ -1,9 +1,12 @@
 export { BenefitsSection } from './BenefitsSection.jsx';
 export { DashboardPreview } from './DashboardPreview.jsx';
+export { FaqContactSection } from './FaqContactSection.jsx';
 export { FeatureCard } from './FeatureCard.jsx';
 export { FeaturesSection } from './FeaturesSection.jsx';
 export { FinalCtaSection } from './FinalCtaSection.jsx';
 export { HeroSection } from './HeroSection.jsx';
 export { HowItWorksSection } from './HowItWorksSection.jsx';
+export { PricingPreviewSection } from './PricingPreviewSection.jsx';
 export { ProblemSection } from './ProblemSection.jsx';
 export { SolutionSection } from './SolutionSection.jsx';
+export { WhoCanUseSection } from './WhoCanUseSection.jsx';

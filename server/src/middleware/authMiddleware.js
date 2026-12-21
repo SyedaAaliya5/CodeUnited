@@ -29,6 +29,13 @@ export async function requireAuth(req, _res, next) {
     return next(new ApiError(401, 'Invalid authentication token.', null, 'AUTH_INVALID_TOKEN'));
   }
 
+  // Reject scoped 2FA challenge tokens or non-access tokens on protected routes
+  if (decoded.purpose && decoded.purpose !== 'access') {
+    return next(
+      new ApiError(401, 'Please complete two-factor verification to continue.', null, 'AUTH_2FA_REQUIRED')
+    );
+  }
+
   // Handle isolated Demo Mode sessions without touching MongoDB
   if (decoded.isDemo && decoded.dsid) {
     const demoSession = getDemoSession(decoded.dsid);
@@ -79,7 +86,18 @@ export async function requireAuth(req, _res, next) {
       );
     }
 
-    if (!user.isEmailVerified) {
+    if (user.accountStatus === 'suspended' || user.accountStatus === 'deactivated') {
+      return next(
+        new ApiError(
+          403,
+          'Your account is currently disabled. Please contact support for assistance.',
+          null,
+          'AUTH_ACCOUNT_DISABLED'
+        )
+      );
+    }
+
+    if (!user.isEmailVerified || user.accountStatus === 'pending_verification') {
       return next(
         new ApiError(
           403,
@@ -93,6 +111,8 @@ export async function requireAuth(req, _res, next) {
     req.auth = {
       userId: user._id.toString(),
       role: user.role,
+      isDemo: false,
+      jti: decoded.jti || null,
     };
     req.user = user;
     return next();
@@ -102,13 +122,48 @@ export async function requireAuth(req, _res, next) {
 }
 
 /**
+ * Blocks isolated Demo Mode sessions from accessing real user data or
+ * administrative endpoints. Must be placed after `requireAuth`.
+ */
+export function requireNonDemo(req, _res, next) {
+  if (!req.auth) {
+    return next(new ApiError(401, 'Authentication required.', null, 'AUTH_REQUIRED'));
+  }
+
+  if (req.auth.isDemo) {
+    return next(
+      new ApiError(
+        403,
+        'This action is not available in Demo Mode. Please sign in with a regular account.',
+        null,
+        'DEMO_ACCESS_DENIED'
+      )
+    );
+  }
+
+  return next();
+}
+
+/**
  * Restricts route access to users matching one of the allowed roles.
+ * Always blocks Demo Mode sessions from privileged roles.
  * Must be placed after `requireAuth`.
  */
 export function requireRole(...allowedRoles) {
   return (req, _res, next) => {
     if (!req.auth) {
       return next(new ApiError(401, 'Authentication required.', null, 'AUTH_REQUIRED'));
+    }
+
+    if (req.auth.isDemo && !allowedRoles.includes('demo')) {
+      return next(
+        new ApiError(
+          403,
+          'Demo accounts cannot access administrative or restricted resources.',
+          null,
+          'DEMO_ACCESS_DENIED'
+        )
+      );
     }
 
     if (!allowedRoles.includes(req.auth.role)) {

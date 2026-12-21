@@ -4,6 +4,7 @@ import {
   Project,
   recalculateReadinessFromRequirements,
 } from '../models/Project.js';
+import { assertAndRecordAnalysisUsage } from '../middleware/subscriptionMiddleware.js';
 import {
   createHistoryEntry,
   extractDeterministicRequirements,
@@ -72,6 +73,12 @@ export const classifyProjectRequirements = asyncHandler(async (req, res) => {
       null,
       'REQUEST_EMPTY'
     );
+  }
+
+  // Enforce monthly AI analysis quota for registered accounts (Demo Mode stays isolated)
+  if (!isDemo) {
+    await assertAndRecordAnalysisUsage(req.user, 'requirementClassification');
+    await req.user.save();
   }
 
   const extracted = isDemo

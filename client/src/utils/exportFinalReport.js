@@ -49,7 +49,11 @@ function buildPrintableHtml(report, { autoPrint = false } = {}) {
   const est = s.costEstimation;
   const rd = s.readinessScore;
 
-  const logoImg = report.logoDataUrl
+  const isSafeLogo =
+    typeof report.logoDataUrl === 'string' &&
+    (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(report.logoDataUrl) ||
+      /^https:\/\//i.test(report.logoDataUrl));
+  const logoImg = isSafeLogo
     ? `<img src="${esc(report.logoDataUrl)}" alt="Logo" style="max-height:44px;max-width:140px;object-fit:contain;margin-bottom:10px;background:#fff;padding:4px 8px;border-radius:6px;" />`
     : '';
 
@@ -213,6 +217,7 @@ function buildPrintableHtml(report, { autoPrint = false } = {}) {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
   <title>${esc(report.title)} – BriefReady AI Report</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #171c19; background: #fff; margin: 0; padding: 28px; font-size: 12.5px; line-height: 1.55; }

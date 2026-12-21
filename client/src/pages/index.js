@@ -1,3 +1,7 @@
+export { AdminDashboardPage } from './admin/AdminDashboardPage.jsx';
+export { BillingPage } from './dashboard/BillingPage.jsx';
+export { PricingPage } from './PricingPage.jsx';
+export { SecuritySettingsPage } from './dashboard/SecuritySettingsPage.jsx';
 export { ForgotPasswordPage } from './auth/ForgotPasswordPage.jsx';
 export { LoginPage } from './auth/LoginPage.jsx';
 export { ResetPasswordPage } from './auth/ResetPasswordPage.jsx';
