@@ -23,41 +23,6 @@ function escapeRegex(value) {
 export const getDashboardSummary = asyncHandler(async (req, res) => {
   const rawQuery = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
 
-  if (req.auth.isDemo) {
-    const demoProjects = [...req.demoSession.projects].sort(
-      (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)
-    );
-    const filteredRecent = rawQuery
-      ? demoProjects.filter((p) => p.name.toLowerCase().includes(rawQuery.toLowerCase()))
-      : demoProjects;
-
-    const p = req.demoSession.profile;
-    return sendSuccess(res, {
-      message: 'Demo dashboard data loaded.',
-      data: {
-        user: req.demoSession.user.toJSON(),
-        profile: {
-          exists: Boolean(p),
-          completionPercentage: p?.completionPercentage ?? 0,
-          isComplete: Boolean(p?.isComplete),
-          experienceLevel: p?.experienceLevel || '',
-          skillsCount: Array.isArray(p?.skills) ? p.skills.length : 0,
-          toolsCount: Array.isArray(p?.tools) ? p.tools.length : 0,
-        },
-        stats: {
-          totalProjects: demoProjects.length,
-          completedAnalyses: demoProjects.filter((item) => item.analysisStatus === 'completed').length,
-          pendingAnalyses: demoProjects.filter((item) =>
-            ['pending', 'in_progress'].includes(item.analysisStatus)
-          ).length,
-          savedBriefs: demoProjects.filter((item) => item.briefSaved).length,
-        },
-        recentProjects: filteredRecent.slice(0, 5),
-        searchQuery: rawQuery,
-      },
-    });
-  }
-
   assertDatabaseConnected();
 
   const userId = req.auth.userId;

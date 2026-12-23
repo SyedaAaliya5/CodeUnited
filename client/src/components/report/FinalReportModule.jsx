@@ -22,7 +22,7 @@ import { ReportDocumentPreview } from './ReportDocumentPreview.jsx';
 import { ReportPresentationView } from './ReportPresentationView.jsx';
 import { FINAL_STATUS_META } from './reportSections.js';
 
-export function FinalReportModule({ project, isDemo = false, onProjectUpdated }) {
+export function FinalReportModule({ project, onProjectUpdated }) {
   const report = project?.finalReport || null;
   const [viewMode, setViewMode] = useState('document'); // 'document' | 'presentation'
   const [customizing, setCustomizing] = useState(false);
@@ -100,11 +100,6 @@ export function FinalReportModule({ project, isDemo = false, onProjectUpdated })
             >
               Final Project Report &amp; Client Presentation
             </h2>
-            {isDemo && (
-              <span className="rounded bg-forest-900 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-border uppercase">
-                Demo Mode
-              </span>
-            )}
           </div>
           <p className="mt-1 text-xs leading-relaxed text-ink-secondary sm:text-sm">
             Centralized, client-ready report pulling live data from Requirements, Evidence,

@@ -204,7 +204,7 @@ export function DashboardPage() {
                     </p>
                     <p className="text-xs text-ink-secondary">
                       {subscription.analysesLimit === null
-                        ? `${subscription.analysesUsed} analyses this month · Custom/Demo limit`
+                        ? `${subscription.analysesUsed} analyses this month · Custom limit`
                         : `${subscription.analysesUsed} / ${subscription.analysesLimit} monthly analyses used (${subscription.analysesRemaining} remaining)`}
                     </p>
                   </div>

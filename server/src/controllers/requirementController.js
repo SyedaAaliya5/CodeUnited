@@ -1,16 +1,12 @@
 import crypto from 'node:crypto';
 import { getDatabaseStatus } from '../config/db.js';
-import {
-  Project,
-  recalculateReadinessFromRequirements,
-} from '../models/Project.js';
 import { assertAndRecordAnalysisUsage } from '../middleware/subscriptionMiddleware.js';
+import { Project } from '../models/Project.js';
+import { calculateProjectReadiness } from '../services/readinessService.js';
 import {
   createHistoryEntry,
-  extractDeterministicRequirements,
   extractRequirementsWithLlm,
 } from '../services/requirementClassifier.js';
-import { calculateProjectReadiness } from '../services/readinessService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -27,44 +23,28 @@ function assertDatabaseConnected() {
 }
 
 async function loadScopedProject(req) {
-  if (req.auth.isDemo) {
-    const project = req.demoSession.projects.find((p) => p.id === req.params.id);
-    if (!project) {
-      throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
-    }
-    if (!Array.isArray(project.requirements)) project.requirements = [];
-    if (!Array.isArray(project.classificationHistory)) project.classificationHistory = [];
-    return { project, isDemo: true };
-  }
-
   assertDatabaseConnected();
   const project = await Project.findOne({ _id: req.params.id, user: req.auth.userId });
   if (!project) {
     throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
   }
-  return { project, isDemo: false };
+  return project;
 }
 
-function syncProjectReadiness(project, isDemo = false, trigger = 'requirements_updated') {
+function syncProjectReadiness(project, trigger = 'requirements_updated') {
   const readiness = calculateProjectReadiness(project, {
     previousReadiness: project.readiness || null,
     trigger,
-    generatedBy: isDemo ? 'demo-evaluator' : 'indicative-evaluator',
+    generatedBy: 'indicative-evaluator',
   });
   project.readiness = readiness;
   project.readinessScore = readiness.score;
   project.readinessStatus = readiness.level;
-  if (!isDemo && typeof project.markModified === 'function') {
-    project.markModified('readiness');
-  }
-}
-
-function serializeProject(project, isDemo) {
-  return isDemo ? project : project.toJSON();
+  project.markModified('readiness');
 }
 
 export const classifyProjectRequirements = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
 
   if (!project.originalRequest || !project.originalRequest.trim()) {
     throw new ApiError(
@@ -75,17 +55,11 @@ export const classifyProjectRequirements = asyncHandler(async (req, res) => {
     );
   }
 
-  // Enforce monthly AI analysis quota for registered accounts (Demo Mode stays isolated)
-  if (!isDemo) {
-    await assertAndRecordAnalysisUsage(req.user, 'requirementClassification');
-    await req.user.save();
-  }
+  await assertAndRecordAnalysisUsage(req.user, 'requirementClassification');
+  await req.user.save();
 
-  const extracted = isDemo
-    ? extractDeterministicRequirements(project)
-    : await extractRequirementsWithLlm(project);
+  const extracted = await extractRequirementsWithLlm(project);
 
-  const actor = isDemo ? 'BriefReady Demo Classifier' : 'BriefReady AI Classifier';
   const newHistory = extracted.map((item) =>
     createHistoryEntry({
       requirementId: item.id,
@@ -93,10 +67,8 @@ export const classifyProjectRequirements = asyncHandler(async (req, res) => {
       action: 'extracted',
       previousClassification: '',
       nextClassification: item.classification,
-      note: isDemo
-        ? 'Extracted from client request (Demo Mode deterministic classifier).'
-        : 'Automatically extracted and classified from client request.',
-      changedBy: actor,
+      note: 'Automatically extracted and classified from client request.',
+      changedBy: 'BriefReady AI Classifier',
     })
   );
 
@@ -105,30 +77,22 @@ export const classifyProjectRequirements = asyncHandler(async (req, res) => {
     0,
     100
   );
-  syncProjectReadiness(project, isDemo, 'requirements_updated');
+  syncProjectReadiness(project, 'requirements_updated');
 
   if (project.analysisStatus === 'pending' || project.analysisStatus === 'in_progress') {
     project.analysisStatus = 'completed';
-    if (isDemo) project.status = 'completed';
   }
 
-  if (isDemo) {
-    project.updatedAt = new Date().toISOString();
-    if (project.analysis) {
-      project.analysis.requirements = extracted;
-    }
-  } else {
-    await project.save();
-  }
+  await project.save();
 
   return sendSuccess(res, {
     message: `Extracted and classified ${extracted.length} requirements.`,
-    data: { project: serializeProject(project, isDemo) },
+    data: { project: project.toJSON() },
   });
 });
 
 export const addProjectRequirement = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
   const {
     title,
     description,
@@ -140,7 +104,6 @@ export const addProjectRequirement = asyncHandler(async (req, res) => {
     priority,
   } = req.body;
 
-  const nowIso = new Date().toISOString();
   const item = {
     id: `req-${crypto.randomUUID().slice(0, 8)}`,
     title,
@@ -154,7 +117,7 @@ export const addProjectRequirement = asyncHandler(async (req, res) => {
     resolved: false,
     resolutionNote: '',
     resolvedAt: null,
-    updatedAt: nowIso,
+    updatedAt: new Date(),
   };
 
   const historyEntry = createHistoryEntry({
@@ -172,24 +135,18 @@ export const addProjectRequirement = asyncHandler(async (req, res) => {
     historyEntry,
     ...(project.classificationHistory || []),
   ].slice(0, 100);
-  syncProjectReadiness(project, isDemo, 'requirements_updated');
-
-  if (isDemo) {
-    project.updatedAt = nowIso;
-    if (project.analysis) project.analysis.requirements = project.requirements;
-  } else {
-    await project.save();
-  }
+  syncProjectReadiness(project, 'requirements_updated');
+  await project.save();
 
   return sendSuccess(res, {
     statusCode: 201,
     message: 'Requirement added.',
-    data: { project: serializeProject(project, isDemo), requirement: item },
+    data: { project: project.toJSON(), requirement: item },
   });
 });
 
 export const updateProjectRequirement = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
   const target = (project.requirements || []).find((r) => r.id === req.params.reqId);
 
   if (!target) {
@@ -199,7 +156,6 @@ export const updateProjectRequirement = asyncHandler(async (req, res) => {
   const { classification, evidenceQuote, description, note, confidenceLevel, confidenceScore } =
     req.body;
   const previousClassification = target.classification;
-  const nowIso = new Date().toISOString();
   const actor = req.user?.name || 'User';
   const newEntries = [];
 
@@ -216,10 +172,9 @@ export const updateProjectRequirement = asyncHandler(async (req, res) => {
         changedBy: actor,
       })
     );
-    // Moving to Confirmed automatically marks unresolved gaps complete
     if (classification === 'Confirmed' && !target.resolved) {
       target.resolved = true;
-      target.resolvedAt = isDemo ? nowIso : new Date();
+      target.resolvedAt = new Date();
     }
   }
 
@@ -246,7 +201,7 @@ export const updateProjectRequirement = asyncHandler(async (req, res) => {
   if (description !== undefined) target.description = description;
   if (confidenceLevel !== undefined) target.confidenceLevel = confidenceLevel;
   if (confidenceScore !== undefined) target.confidenceScore = confidenceScore;
-  target.updatedAt = isDemo ? nowIso : new Date();
+  target.updatedAt = new Date();
 
   if (newEntries.length > 0) {
     project.classificationHistory = [
@@ -255,23 +210,17 @@ export const updateProjectRequirement = asyncHandler(async (req, res) => {
     ].slice(0, 100);
   }
 
-  syncProjectReadiness(project, isDemo, 'requirements_updated');
-
-  if (isDemo) {
-    project.updatedAt = nowIso;
-    if (project.analysis) project.analysis.requirements = project.requirements;
-  } else {
-    await project.save();
-  }
+  syncProjectReadiness(project, 'requirements_updated');
+  await project.save();
 
   return sendSuccess(res, {
     message: 'Requirement classification updated.',
-    data: { project: serializeProject(project, isDemo), requirement: target },
+    data: { project: project.toJSON(), requirement: target },
   });
 });
 
 export const toggleResolveRequirement = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
   const target = (project.requirements || []).find((r) => r.id === req.params.reqId);
 
   if (!target) {
@@ -280,11 +229,10 @@ export const toggleResolveRequirement = asyncHandler(async (req, res) => {
 
   const { resolved, resolutionNote, promoteToConfirmed } = req.body;
   const previousClassification = target.classification;
-  const nowIso = new Date().toISOString();
   const actor = req.user?.name || 'User';
 
   target.resolved = resolved;
-  target.resolvedAt = resolved ? (isDemo ? nowIso : new Date()) : null;
+  target.resolvedAt = resolved ? new Date() : null;
 
   if (resolutionNote) {
     target.resolutionNote = resolutionNote;
@@ -302,7 +250,7 @@ export const toggleResolveRequirement = asyncHandler(async (req, res) => {
     target.classification = 'Confirmed';
   }
 
-  target.updatedAt = isDemo ? nowIso : new Date();
+  target.updatedAt = new Date();
 
   const historyEntry = createHistoryEntry({
     requirementId: target.id,
@@ -325,14 +273,8 @@ export const toggleResolveRequirement = asyncHandler(async (req, res) => {
     ...(project.classificationHistory || []),
   ].slice(0, 100);
 
-  syncProjectReadiness(project, isDemo, 'requirements_updated');
-
-  if (isDemo) {
-    project.updatedAt = nowIso;
-    if (project.analysis) project.analysis.requirements = project.requirements;
-  } else {
-    await project.save();
-  }
+  syncProjectReadiness(project, 'requirements_updated');
+  await project.save();
 
   return sendSuccess(res, {
     message: resolved
@@ -340,6 +282,6 @@ export const toggleResolveRequirement = asyncHandler(async (req, res) => {
         ? 'Requirement resolved and confirmed.'
         : 'Requirement marked as resolved.'
       : 'Requirement reopened.',
-    data: { project: serializeProject(project, isDemo), requirement: target },
+    data: { project: project.toJSON(), requirement: target },
   });
 });

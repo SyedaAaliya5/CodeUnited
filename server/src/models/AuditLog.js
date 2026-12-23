@@ -23,7 +23,7 @@ const auditLogSchema = new mongoose.Schema(
     },
     actorRole: {
       type: String,
-      enum: ['user', 'admin', 'demo', 'anonymous', 'system'],
+      enum: ['user', 'admin', 'anonymous', 'system'],
       default: 'anonymous',
     },
     targetUser: {

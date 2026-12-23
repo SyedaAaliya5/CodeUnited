@@ -28,49 +28,33 @@ function assertDatabaseConnected() {
 }
 
 async function loadScopedProject(req) {
-  if (req.auth.isDemo) {
-    const project = req.demoSession.projects.find((p) => p.id === req.params.id);
-    if (!project) {
-      throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
-    }
-    return { project, isDemo: true };
-  }
-
   assertDatabaseConnected();
   const project = await Project.findOne({ _id: req.params.id, user: req.auth.userId });
   if (!project) {
     throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
   }
-  return { project, isDemo: false };
+  return project;
 }
 
-async function persistProject(project, isDemo) {
-  if (isDemo) {
-    project.updatedAt = new Date().toISOString();
-    return project;
-  }
+async function persistProject(project) {
   project.markModified('readiness');
   await project.save();
   return project.toJSON();
 }
 
 export const evaluateProjectReadiness = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
 
-  const readiness = await evaluateReadinessWithNarrative(
-    project,
-    {
-      previousReadiness: project.readiness || null,
-      trigger: 'manual_evaluation',
-    },
-    isDemo
-  );
+  const readiness = await evaluateReadinessWithNarrative(project, {
+    previousReadiness: project.readiness || null,
+    trigger: 'manual_evaluation',
+  });
 
   project.readiness = readiness;
   project.readinessScore = readiness.score;
   project.readinessStatus = readiness.level;
 
-  const serialized = await persistProject(project, isDemo);
+  const serialized = await persistProject(project);
 
   return sendSuccess(res, {
     message: 'Project readiness score recalculated from live project data.',
@@ -84,7 +68,7 @@ export const toggleReadinessChecklistItem = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Invalid validation checklist item.', null, 'INVALID_CHECKLIST_KEY');
   }
 
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
 
   const manualChecklist = {};
   for (const item of project.readiness?.checklist || []) {
@@ -96,14 +80,14 @@ export const toggleReadinessChecklistItem = asyncHandler(async (req, res) => {
     previousReadiness: project.readiness || null,
     manualChecklist,
     trigger: 'checklist_updated',
-    generatedBy: isDemo ? 'demo-evaluator' : 'indicative-evaluator',
+    generatedBy: 'indicative-evaluator',
   });
 
   project.readiness = readiness;
   project.readinessScore = readiness.score;
   project.readinessStatus = readiness.level;
 
-  const serialized = await persistProject(project, isDemo);
+  const serialized = await persistProject(project);
 
   return sendSuccess(res, {
     message: req.body.completed

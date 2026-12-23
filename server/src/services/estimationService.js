@@ -395,14 +395,14 @@ export function calculateProjectEstimation(project, overrides = {}, generatedBy 
  * Optionally enhances the explanation text using the configured LLM API
  * while keeping all INR arithmetic strictly deterministic and auditable.
  */
-export async function generateEstimationWithNarrative(project, overrides = {}, isDemo = false) {
+export async function generateEstimationWithNarrative(project, overrides = {}) {
   const estimate = calculateProjectEstimation(
     project,
     overrides,
-    isDemo ? 'demo-calculator' : env.llm.isConfigured ? 'ai-llm' : 'indicative-calculator'
+    env.llm.isConfigured ? 'ai-llm' : 'indicative-calculator'
   );
 
-  if (!isDemo && env.llm.isConfigured) {
+  if (env.llm.isConfigured) {
     try {
       const result = await generateStructuredJson({
         systemPrompt:

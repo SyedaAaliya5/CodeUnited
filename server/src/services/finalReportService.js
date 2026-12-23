@@ -348,15 +348,15 @@ export function buildFinalReport(
   };
 }
 
-export async function generateFinalReportWithNarrative(project, options = {}, isDemo = false) {
+export async function generateFinalReportWithNarrative(project, options = {}) {
   const report = buildFinalReport(project, {
     ...options,
-    generatedBy: isDemo ? 'demo-compiler' : env.llm.isConfigured ? 'ai-llm' : 'indicative-compiler',
+    generatedBy: env.llm.isConfigured ? 'ai-llm' : 'indicative-compiler',
   });
 
   // Only call LLM when user hasn't manually overwritten the executive summary
   const hasManualSummary = Boolean(report.editedSections?.executiveSummary?.trim());
-  if (!isDemo && env.llm.isConfigured && !hasManualSummary) {
+  if (env.llm.isConfigured && !hasManualSummary) {
     try {
       const result = await generateStructuredJson({
         systemPrompt:

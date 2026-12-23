@@ -7,14 +7,13 @@ import {
   Layers,
   Loader2,
   RefreshCw,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { AuthAlert } from '../../components/auth/index.js';
 import { Button, Card, StatusBadge } from '../../components/common/index.js';
-import { AnalysisSteps, DemoAnalysisPanel } from '../../components/projects/index.js';
+import { AnalysisPanel, AnalysisSteps } from '../../components/projects/index.js';
 import { AssumptionSimulatorModule } from '../../components/assumptions/index.js';
 import { ProjectEstimationModule } from '../../components/estimation/index.js';
 import { ProjectReadinessModule } from '../../components/readiness/index.js';
@@ -22,7 +21,6 @@ import { FinalReportModule } from '../../components/report/index.js';
 import { RequirementClassificationModule } from '../../components/requirements/index.js';
 import { ProjectRoadmapModule } from '../../components/roadmap/index.js';
 import { formatShortDate } from '../../data/dashboardContent.js';
-import { useAuth } from '../../hooks/useAuth.js';
 import { DashboardLayout } from '../../layouts/index.js';
 import { dashboardService } from '../../services/dashboardService.js';
 
@@ -52,15 +50,12 @@ export function ProjectDetailsPage() {
   const [searchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') || 'requirements';
   const location = useLocation();
-  const { user } = useAuth();
   const justSaved = Boolean(location.state?.justSaved);
   const savedMode = location.state?.savedMode;
 
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [runningDemo, setRunningDemo] = useState(false);
-  const [demoMessage, setDemoMessage] = useState('');
 
   const loadProject = useCallback(async () => {
     setLoading(true);
@@ -78,21 +73,6 @@ export function ProjectDetailsPage() {
   useEffect(() => {
     loadProject();
   }, [loadProject]);
-
-  const handleRunDemoAnalysis = async () => {
-    setRunningDemo(true);
-    setError('');
-    setDemoMessage('');
-    try {
-      const response = await dashboardService.runDemoAnalysis(id);
-      setProject(response.data?.project ?? null);
-      setDemoMessage('Sample demo analysis generated for this isolated session.');
-    } catch (err) {
-      setError(err.message || 'Unable to generate demo analysis preview.');
-    } finally {
-      setRunningDemo(false);
-    }
-  };
 
   const statusInfo = project
     ? STATUS_BADGE_MAP[project.analysisStatus] || { label: 'Pending', tone: 'neutral' }
@@ -145,7 +125,6 @@ export function ProjectDetailsPage() {
                   : 'Your client request has been saved and queued with Pending Analysis status.'}
               </AuthAlert>
             )}
-            {demoMessage && <AuthAlert tone="success">{demoMessage}</AuthAlert>}
 
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -159,28 +138,6 @@ export function ProjectDetailsPage() {
                   {project.name}
                 </h1>
               </div>
-
-              {user?.isDemo && isPending && (
-                <Button
-                  type="button"
-                  variant="accent"
-                  size="md"
-                  disabled={runningDemo}
-                  onClick={handleRunDemoAnalysis}
-                >
-                  {runningDemo ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Generating preview...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4" />
-                      Run Sample Demo Analysis
-                    </>
-                  )}
-                </Button>
-              )}
             </div>
 
             <AnalysisSteps
@@ -188,19 +145,12 @@ export function ProjectDetailsPage() {
               completedSteps={isDraft ? [] : isCompleted ? [1, 2, 3] : [1]}
             />
 
-            {isPending && !user?.isDemo && (
+            {isPending && (
               <AuthAlert tone="info" title="Queued for AI Analysis">
                 Your client&rsquo;s original request is preserved safely in MongoDB with a{' '}
-                <strong>Pending Analysis</strong> status. No analysis results are shown yet—the AI
-                analysis engine will be connected in the next development step.
-              </AuthAlert>
-            )}
-
-            {isPending && user?.isDemo && (
-              <AuthAlert tone="info" title="Demo Mode: Ready for Sample Analysis">
-                Click <strong>Run Sample Demo Analysis</strong> above to explore Requirement
-                Classification, Evidence Tracking, Assumptions, Risks, Smart Questions, and Skill
-                Matching on this request.
+                <strong>Pending Analysis</strong> status. Use the modules below to analyze
+                requirements, simulate assumptions, estimate budget, plan the roadmap, and export
+                your final report.
               </AuthAlert>
             )}
 
@@ -212,9 +162,8 @@ export function ProjectDetailsPage() {
             )}
 
             {project.analysis ? (
-              <DemoAnalysisPanel
+              <AnalysisPanel
                 project={project}
-                isDemo={Boolean(user?.isDemo)}
                 onProjectUpdated={setProject}
                 initialTab={initialTab}
               />
@@ -223,42 +172,36 @@ export function ProjectDetailsPage() {
                 <Card className="p-5 sm:p-6">
                   <ProjectReadinessModule
                     project={project}
-                    isDemo={Boolean(user?.isDemo)}
                     onProjectUpdated={setProject}
                   />
                 </Card>
                 <Card className="p-5 sm:p-6">
                   <RequirementClassificationModule
                     project={project}
-                    isDemo={Boolean(user?.isDemo)}
                     onProjectUpdated={setProject}
                   />
                 </Card>
                 <Card className="p-5 sm:p-6">
                   <AssumptionSimulatorModule
                     project={project}
-                    isDemo={Boolean(user?.isDemo)}
                     onProjectUpdated={setProject}
                   />
                 </Card>
                 <Card className="p-5 sm:p-6">
                   <ProjectEstimationModule
                     project={project}
-                    isDemo={Boolean(user?.isDemo)}
                     onProjectUpdated={setProject}
                   />
                 </Card>
                 <Card className="p-5 sm:p-6">
                   <ProjectRoadmapModule
                     project={project}
-                    isDemo={Boolean(user?.isDemo)}
                     onProjectUpdated={setProject}
                   />
                 </Card>
                 <Card className="p-5 sm:p-6">
                   <FinalReportModule
                     project={project}
-                    isDemo={Boolean(user?.isDemo)}
                     onProjectUpdated={setProject}
                   />
                 </Card>

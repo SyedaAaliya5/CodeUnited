@@ -20,7 +20,6 @@ const platformSettingSchema = new mongoose.Schema(
     key: { type: String, default: 'global', unique: true },
     maintenanceMode: { type: Boolean, default: false },
     allowNewRegistrations: { type: Boolean, default: true },
-    demoModeEnabled: { type: Boolean, default: true },
     requireTwoFactorForAdmins: { type: Boolean, default: false },
     subscriptionPlans: {
       type: [planSchema],

@@ -1,12 +1,11 @@
 import { getDatabaseStatus } from '../config/db.js';
 import { User } from '../models/User.js';
 import { extractRequestToken, verifyAccessToken } from '../services/authService.js';
-import { getDemoSession } from '../services/demoService.js';
 import { ApiError } from '../utils/ApiError.js';
 
 /**
  * Requires a valid JWT (from HttpOnly cookie or Bearer header), verifies the
- * user still exists, tokenVersion matches, and email is verified.
+ * user still exists in MongoDB, tokenVersion matches, account is active, and email is verified.
  */
 export async function requireAuth(req, _res, next) {
   const token = extractRequestToken(req);
@@ -34,31 +33,6 @@ export async function requireAuth(req, _res, next) {
     return next(
       new ApiError(401, 'Please complete two-factor verification to continue.', null, 'AUTH_2FA_REQUIRED')
     );
-  }
-
-  // Handle isolated Demo Mode sessions without touching MongoDB
-  if (decoded.isDemo && decoded.dsid) {
-    const demoSession = getDemoSession(decoded.dsid);
-    if (!demoSession) {
-      return next(
-        new ApiError(
-          401,
-          'Your demo session has expired. Click "Continue with Demo Account" to start a fresh session.',
-          null,
-          'DEMO_SESSION_EXPIRED'
-        )
-      );
-    }
-
-    req.auth = {
-      userId: demoSession.user.id,
-      role: 'user',
-      isDemo: true,
-      demoSessionId: demoSession.sessionId,
-    };
-    req.user = demoSession.user;
-    req.demoSession = demoSession;
-    return next();
   }
 
   if (!getDatabaseStatus().isConnected) {
@@ -111,7 +85,6 @@ export async function requireAuth(req, _res, next) {
     req.auth = {
       userId: user._id.toString(),
       role: user.role,
-      isDemo: false,
       jti: decoded.jti || null,
     };
     req.user = user;
@@ -122,48 +95,13 @@ export async function requireAuth(req, _res, next) {
 }
 
 /**
- * Blocks isolated Demo Mode sessions from accessing real user data or
- * administrative endpoints. Must be placed after `requireAuth`.
- */
-export function requireNonDemo(req, _res, next) {
-  if (!req.auth) {
-    return next(new ApiError(401, 'Authentication required.', null, 'AUTH_REQUIRED'));
-  }
-
-  if (req.auth.isDemo) {
-    return next(
-      new ApiError(
-        403,
-        'This action is not available in Demo Mode. Please sign in with a regular account.',
-        null,
-        'DEMO_ACCESS_DENIED'
-      )
-    );
-  }
-
-  return next();
-}
-
-/**
  * Restricts route access to users matching one of the allowed roles.
- * Always blocks Demo Mode sessions from privileged roles.
  * Must be placed after `requireAuth`.
  */
 export function requireRole(...allowedRoles) {
   return (req, _res, next) => {
     if (!req.auth) {
       return next(new ApiError(401, 'Authentication required.', null, 'AUTH_REQUIRED'));
-    }
-
-    if (req.auth.isDemo && !allowedRoles.includes('demo')) {
-      return next(
-        new ApiError(
-          403,
-          'Demo accounts cannot access administrative or restricted resources.',
-          null,
-          'DEMO_ACCESS_DENIED'
-        )
-      );
     }
 
     if (!allowedRoles.includes(req.auth.role)) {

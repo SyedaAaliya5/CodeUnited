@@ -99,7 +99,7 @@ export function DashboardLayout({
       <nav className="flex-1 space-y-1 overflow-y-auto px-3.5 py-5" aria-label="Workspace navigation">
         {[
           ...SIDEBAR_NAV_ITEMS,
-          ...(user?.role === 'admin' && !user?.isDemo ? [ADMIN_NAV_ITEM] : []),
+          ...(user?.role === 'admin' ? [ADMIN_NAV_ITEM] : []),
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -261,11 +261,6 @@ export function DashboardLayout({
                   <span className="hidden max-w-[120px] truncate text-xs font-semibold text-forest-900 sm:inline">
                     {user?.name || 'Account'}
                   </span>
-                  {user?.isDemo && (
-                    <span className="hidden rounded border border-emerald-border bg-emerald-soft px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-hover uppercase sm:inline">
-                      Demo
-                    </span>
-                  )}
                   <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />
                 </button>
 
@@ -311,44 +306,6 @@ export function DashboardLayout({
             </div>
           </div>
         </header>
-
-        {/* Unmistakable Demo Mode Indicator Banner */}
-        {user?.isDemo && (
-          <div
-            role="status"
-            className="border-b border-emerald-border bg-emerald-soft px-4 py-2.5 sm:px-7"
-          >
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-forest-900">
-                <span className="inline-flex items-center rounded-md bg-forest-900 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-border uppercase">
-                  Demo Mode
-                </span>
-                <span className="text-ink-secondary">
-                  Exploring with isolated sample project data. Changes will not affect real accounts.
-                </span>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await logout();
-                    navigate('/signup', { replace: true });
-                  }}
-                  className="font-semibold text-emerald-hover hover:text-forest-900 hover:underline cursor-pointer"
-                >
-                  Create Real Account
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="font-medium text-ink-secondary hover:text-forest-900 hover:underline cursor-pointer"
-                >
-                  Exit Demo
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-7 sm:py-8">
           {children}

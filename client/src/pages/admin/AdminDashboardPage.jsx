@@ -166,7 +166,6 @@ export function AdminDashboardPage() {
       await adminService.updateSettings({
         maintenanceMode: Boolean(settings.maintenanceMode),
         allowNewRegistrations: Boolean(settings.allowNewRegistrations),
-        demoModeEnabled: Boolean(settings.demoModeEnabled),
         requireTwoFactorForAdmins: Boolean(settings.requireTwoFactorForAdmins),
       });
       setFeedback('Platform settings saved.');
@@ -240,10 +239,9 @@ export function AdminDashboardPage() {
           <>
             {activeTab === 'overview' && overview && (
               <div className="space-y-6">
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
                   <KpiCard icon={Users} label="Registered Users" value={m.totalUsers ?? 0} />
                   <KpiCard icon={UserCheck} label="Active Users" value={m.activeUsers ?? 0} tone="emerald" />
-                  <KpiCard icon={Activity} label="Demo Sessions" value={m.demoSessions ?? 0} />
                   <KpiCard icon={FolderKanban} label="Total Projects" value={m.totalProjects ?? 0} />
                   <KpiCard icon={Sparkles} label="AI Analyses" value={m.totalAnalyses ?? 0} tone="emerald" />
                   <KpiCard
@@ -637,7 +635,6 @@ export function AdminDashboardPage() {
                 <div className="space-y-3">
                   {[
                     ['allowNewRegistrations', 'Allow new user registrations'],
-                    ['demoModeEnabled', 'Enable Demo Account access'],
                     ['requireTwoFactorForAdmins', 'Require 2FA for administrator accounts'],
                     ['maintenanceMode', 'Maintenance mode (blocks normal access)'],
                   ].map(([key, label]) => (

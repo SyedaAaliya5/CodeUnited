@@ -21,9 +21,6 @@ export const dashboardService = {
   updateProject(id, payload) {
     return apiClient.put(`/projects/${id}`, payload);
   },
-  runDemoAnalysis(id) {
-    return apiClient.post(`/projects/${id}/demo-analysis`);
-  },
   classifyRequirements(id) {
     return apiClient.post(`/projects/${id}/requirements/classify`);
   },

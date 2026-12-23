@@ -63,16 +63,6 @@ export function AuthProvider({ children }) {
     [establishSession]
   );
 
-  const demoLogin = useCallback(async () => {
-    const response = await authService.demoLogin();
-    establishSession({
-      user: response.data?.user,
-      token: response.data?.token,
-      rememberMe: false, // Store demo session in sessionStorage only
-    });
-    return response;
-  }, [establishSession]);
-
   const verifyEmail = useCallback(
     async (payload) => {
       const response = await authService.verifyEmail(payload);
@@ -105,17 +95,15 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       isAuthenticated: Boolean(user && user.isEmailVerified),
-      isDemo: Boolean(user?.isDemo),
       isLoading,
       login,
       verifyTwoFactorLogin,
-      demoLogin,
       verifyEmail,
       logout,
       updateUser,
       refreshSession,
     }),
-    [user, isLoading, login, verifyTwoFactorLogin, demoLogin, verifyEmail, logout, updateUser, refreshSession]
+    [user, isLoading, login, verifyTwoFactorLogin, verifyEmail, logout, updateUser, refreshSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, KeyRound, Loader2, Mail, PlayCircle, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, KeyRound, Loader2, Mail, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthAlert, AuthInput, PasswordInput } from '../../components/auth/index.js';
@@ -10,7 +10,7 @@ import { extractFieldErrors } from '../../utils/passwordStrength.js';
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, verifyTwoFactorLogin, demoLogin } = useAuth();
+  const { login, verifyTwoFactorLogin } = useAuth();
   const resetSuccess = location.state?.resetSuccess;
   const redirectPath = location.state?.from || '/dashboard';
 
@@ -22,7 +22,6 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
   const [twoFactorState, setTwoFactorState] = useState(null); // { challengeToken, rememberMe }
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
@@ -129,21 +128,6 @@ export function LoginPage() {
     }
   };
 
-  const handleDemoLogin = async () => {
-    if (demoLoading || submitting) return;
-    setDemoLoading(true);
-    setFormError('');
-    setFieldErrors({});
-    try {
-      await demoLogin();
-      navigate('/dashboard', { replace: true });
-    } catch (err) {
-      setFormError(err.message || 'Unable to start demo session. Please try again.');
-    } finally {
-      setDemoLoading(false);
-    }
-  };
-
   return (
     <AuthLayout
       panelTitle="Welcome back to calmer project kickoffs."
@@ -235,116 +219,81 @@ export function LoginPage() {
           </form>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {resetSuccess && (
-            <AuthAlert tone="success">
-              Your password has been updated. You can now sign in with your new password.
-            </AuthAlert>
-          )}
-          {formError && <AuthAlert tone="error">{formError}</AuthAlert>}
+            {resetSuccess && (
+              <AuthAlert tone="success">
+                Your password has been updated. You can now sign in with your new password.
+              </AuthAlert>
+            )}
+            {formError && <AuthAlert tone="error">{formError}</AuthAlert>}
 
-          <AuthInput
-            id="login-email"
-            name="email"
-            type="email"
-            label="Email Address"
-            placeholder="alex@studio.com"
-            autoComplete="email"
-            icon={Mail}
-            value={form.email}
-            onChange={handleChange('email')}
-            error={fieldErrors.email}
-            required
-          />
-
-          <div>
-            <PasswordInput
-              id="login-password"
-              name="password"
-              label="Password"
-              placeholder="Enter your password"
-              autoComplete="current-password"
-              value={form.password}
-              onChange={handleChange('password')}
-              error={fieldErrors.password}
+            <AuthInput
+              id="login-email"
+              name="email"
+              type="email"
+              label="Email Address"
+              placeholder="alex@studio.com"
+              autoComplete="email"
+              icon={Mail}
+              value={form.email}
+              onChange={handleChange('email')}
+              error={fieldErrors.email}
               required
             />
-          </div>
 
-          <div className="flex items-center justify-between gap-3 pt-0.5">
-            <label className="flex items-center gap-2 text-xs font-medium text-ink-secondary cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.rememberMe}
-                onChange={handleChange('rememberMe')}
-                className="h-4 w-4 rounded border-border-strong accent-emerald-brand cursor-pointer"
+            <div>
+              <PasswordInput
+                id="login-password"
+                name="password"
+                label="Password"
+                placeholder="Enter your password"
+                autoComplete="current-password"
+                value={form.password}
+                onChange={handleChange('password')}
+                error={fieldErrors.password}
+                required
               />
-              Remember me
-            </label>
+            </div>
 
-            <Link
-              to="/forgot-password"
-              className="text-xs font-semibold text-emerald-hover hover:text-forest-900 hover:underline"
+            <div className="flex items-center justify-between gap-3 pt-0.5">
+              <label className="flex items-center gap-2 text-xs font-medium text-ink-secondary cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.rememberMe}
+                  onChange={handleChange('rememberMe')}
+                  className="h-4 w-4 rounded border-border-strong accent-emerald-brand cursor-pointer"
+                />
+                Remember me
+              </label>
+
+              <Link
+                to="/forgot-password"
+                className="text-xs font-semibold text-emerald-hover hover:text-forest-900 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              disabled={submitting}
+              className="mt-2 w-full"
             >
-              Forgot password?
-            </Link>
-          </div>
-
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            disabled={submitting || demoLoading}
-            className="mt-2 w-full"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Signing in...
-              </>
-            ) : (
-              <>
-                Log In
-                <ArrowRight className="h-4 w-4" />
-              </>
-            )}
-          </Button>
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                <>
+                  Log In
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </Button>
           </form>
         )}
-
-        {/* Demo Account Access */}
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-border-subtle" />
-          <span className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">
-            or try instantly
-          </span>
-          <div className="h-px flex-1 bg-border-subtle" />
-        </div>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="lg"
-          disabled={demoLoading || submitting}
-          onClick={handleDemoLogin}
-          className="w-full border-emerald-border bg-emerald-tint text-forest-900 hover:border-emerald-brand hover:bg-emerald-soft"
-        >
-          {demoLoading ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin text-emerald-brand" />
-              Starting Demo Session...
-            </>
-          ) : (
-            <>
-              <PlayCircle className="h-4 w-4 text-emerald-brand" />
-              Continue as Demo User
-            </>
-          )}
-        </Button>
-
-        <p className="mt-2.5 text-center text-[11px] leading-relaxed text-ink-muted">
-          No sign-up or email verification needed. Loads isolated sample projects without affecting
-          real accounts.
-        </p>
       </Card>
     </AuthLayout>
   );

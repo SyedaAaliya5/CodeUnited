@@ -149,7 +149,7 @@ export function getDatabaseStatus() {
 export async function connectDatabase({ uri = env.mongodbUri, retries = env.db.connectRetries } = {}) {
   if (!uri) {
     console.warn(
-      '[db] MONGODB_URI is not set. Real authentication routes will return 503 DB_UNAVAILABLE until configured; Demo Mode remains available.'
+      '[db] MONGODB_URI is not set. Authentication and database routes will return 503 DB_UNAVAILABLE until configured.'
     );
     return false;
   }

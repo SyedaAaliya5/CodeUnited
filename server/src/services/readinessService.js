@@ -430,13 +430,13 @@ export function calculateProjectReadiness(
   };
 }
 
-export async function evaluateReadinessWithNarrative(project, options = {}, isDemo = false) {
+export async function evaluateReadinessWithNarrative(project, options = {}) {
   const readiness = calculateProjectReadiness(project, {
     ...options,
-    generatedBy: isDemo ? 'demo-evaluator' : env.llm.isConfigured ? 'ai-llm' : 'indicative-evaluator',
+    generatedBy: env.llm.isConfigured ? 'ai-llm' : 'indicative-evaluator',
   });
 
-  if (!isDemo && env.llm.isConfigured) {
+  if (env.llm.isConfigured) {
     try {
       const result = await generateStructuredJson({
         systemPrompt:

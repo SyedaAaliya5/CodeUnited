@@ -64,7 +64,7 @@ function splitSentences(raw = '') {
 }
 
 /**
- * Deterministic, quote-backed requirement extractor used for Demo Mode projects.
+ * Deterministic, quote-backed requirement extractor helper.
  * Classifies extracted items into Confirmed, Unclear, and Missing categories.
  */
 export function extractDeterministicRequirements(project) {

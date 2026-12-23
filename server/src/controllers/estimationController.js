@@ -18,28 +18,16 @@ function assertDatabaseConnected() {
 }
 
 async function loadScopedProject(req) {
-  if (req.auth.isDemo) {
-    const project = req.demoSession.projects.find((p) => p.id === req.params.id);
-    if (!project) {
-      throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
-    }
-    return { project, isDemo: true };
-  }
-
   assertDatabaseConnected();
   const project = await Project.findOne({ _id: req.params.id, user: req.auth.userId });
   if (!project) {
     throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
   }
-  return { project, isDemo: false };
-}
-
-function serialize(project, isDemo) {
-  return isDemo ? project : project.toJSON();
+  return project;
 }
 
 export const generateProjectEstimation = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
 
   if (!project.originalRequest || !project.originalRequest.trim()) {
     throw new ApiError(
@@ -50,33 +38,29 @@ export const generateProjectEstimation = asyncHandler(async (req, res) => {
     );
   }
 
-  const estimation = await generateEstimationWithNarrative(project, req.body || {}, isDemo);
+  const estimation = await generateEstimationWithNarrative(project, req.body || {});
   project.estimation = estimation;
   const readiness = calculateProjectReadiness(project, {
     previousReadiness: project.readiness || null,
     trigger: 'estimation_generated',
-    generatedBy: isDemo ? 'demo-evaluator' : 'indicative-evaluator',
+    generatedBy: 'indicative-evaluator',
   });
   project.readiness = readiness;
   project.readinessScore = readiness.score;
   project.readinessStatus = readiness.level;
 
-  if (isDemo) {
-    project.updatedAt = new Date().toISOString();
-  } else {
-    project.markModified('estimation');
-    project.markModified('readiness');
-    await project.save();
-  }
+  project.markModified('estimation');
+  project.markModified('readiness');
+  await project.save();
 
   return sendSuccess(res, {
     message: 'Indicative cost and timeline estimate generated.',
-    data: { project: serialize(project, isDemo), estimation },
+    data: { project: project.toJSON(), estimation },
   });
 });
 
 export const updateProjectEstimation = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
   const existing = project.estimation || {};
 
   const overrides = {
@@ -86,27 +70,23 @@ export const updateProjectEstimation = asyncHandler(async (req, res) => {
     selectedScenario: req.body.selectedScenario ?? existing.selectedScenario,
   };
 
-  const estimation = await generateEstimationWithNarrative(project, overrides, isDemo);
+  const estimation = await generateEstimationWithNarrative(project, overrides);
   project.estimation = estimation;
   const readiness = calculateProjectReadiness(project, {
     previousReadiness: project.readiness || null,
     trigger: 'estimation_updated',
-    generatedBy: isDemo ? 'demo-evaluator' : 'indicative-evaluator',
+    generatedBy: 'indicative-evaluator',
   });
   project.readiness = readiness;
   project.readinessScore = readiness.score;
   project.readinessStatus = readiness.level;
 
-  if (isDemo) {
-    project.updatedAt = new Date().toISOString();
-  } else {
-    project.markModified('estimation');
-    project.markModified('readiness');
-    await project.save();
-  }
+  project.markModified('estimation');
+  project.markModified('readiness');
+  await project.save();
 
   return sendSuccess(res, {
     message: 'Estimate recalculated and saved.',
-    data: { project: serialize(project, isDemo), estimation },
+    data: { project: project.toJSON(), estimation },
   });
 });

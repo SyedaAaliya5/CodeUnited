@@ -57,7 +57,7 @@ export function computeUsageSnapshot(user, settings = null) {
 }
 
 /**
- * Enforces monthly AI analysis quota on real accounts (Demo Mode stays isolated).
+ * Enforces monthly AI analysis quota on authenticated accounts.
  */
 export async function assertAndRecordAnalysisUsage(user, featureKey = null) {
   if (!user) return;
@@ -99,7 +99,7 @@ export async function assertAndRecordAnalysisUsage(user, featureKey = null) {
  */
 export function requirePlanFeature(featureKey) {
   return async (req, _res, next) => {
-    if (!req.auth || req.auth.isDemo) return next();
+    if (!req.auth) return next();
     const settings = await loadSettingsSafe();
     const snapshot = computeUsageSnapshot(req.user, settings);
     if (!snapshot.featureFlags?.[featureKey]) {

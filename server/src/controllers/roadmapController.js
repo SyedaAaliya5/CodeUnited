@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
 import { getDatabaseStatus } from '../config/db.js';
 import { Project } from '../models/Project.js';
+import { calculateProjectReadiness } from '../services/readinessService.js';
 import {
   computeRoadmapSummary,
   generateProjectRoadmap,
   mergeRoadmapPreservingEdits,
 } from '../services/roadmapService.js';
-import { calculateProjectReadiness } from '../services/readinessService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -23,36 +23,24 @@ function assertDatabaseConnected() {
 }
 
 async function loadScopedProject(req) {
-  if (req.auth.isDemo) {
-    const project = req.demoSession.projects.find((p) => p.id === req.params.id);
-    if (!project) {
-      throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
-    }
-    return { project, isDemo: true };
-  }
-
   assertDatabaseConnected();
   const project = await Project.findOne({ _id: req.params.id, user: req.auth.userId });
   if (!project) {
     throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
   }
-  return { project, isDemo: false };
+  return project;
 }
 
-async function persistProject(project, isDemo, trigger = 'roadmap_updated') {
+async function persistProject(project, trigger = 'roadmap_updated') {
   const readiness = calculateProjectReadiness(project, {
     previousReadiness: project.readiness || null,
     trigger,
-    generatedBy: isDemo ? 'demo-evaluator' : 'indicative-evaluator',
+    generatedBy: 'indicative-evaluator',
   });
   project.readiness = readiness;
   project.readinessScore = readiness.score;
   project.readinessStatus = readiness.level;
 
-  if (isDemo) {
-    project.updatedAt = new Date().toISOString();
-    return project;
-  }
   project.markModified('roadmap');
   project.markModified('readiness');
   await project.save();
@@ -70,7 +58,7 @@ function findTask(roadmap, taskId) {
 }
 
 export const createOrRegenerateRoadmap = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
   const preserveManualEdits = req.body?.preserveManualEdits !== false;
 
   const fresh = generateProjectRoadmap(project);
@@ -79,18 +67,19 @@ export const createOrRegenerateRoadmap = asyncHandler(async (req, res) => {
       ? mergeRoadmapPreservingEdits(project.roadmap, fresh)
       : fresh;
 
-  const serialized = await persistProject(project, isDemo);
+  const serialized = await persistProject(project);
 
   return sendSuccess(res, {
-    message: preserveManualEdits && req.body?.preserveManualEdits !== false
-      ? 'Project roadmap updated while preserving your edited and manual tasks.'
-      : 'Project roadmap generated.',
+    message:
+      preserveManualEdits && req.body?.preserveManualEdits !== false
+        ? 'Project roadmap updated while preserving your edited and manual tasks.'
+        : 'Project roadmap generated.',
     data: { project: serialized, roadmap: project.roadmap },
   });
 });
 
 export const addRoadmapTask = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
   if (!project.roadmap) {
     project.roadmap = generateProjectRoadmap(project);
   }
@@ -123,7 +112,7 @@ export const addRoadmapTask = asyncHandler(async (req, res) => {
   phase.tasks.push(newTask);
   project.roadmap.summary = computeRoadmapSummary(project.roadmap);
 
-  const serialized = await persistProject(project, isDemo);
+  const serialized = await persistProject(project);
 
   return sendSuccess(res, {
     statusCode: 201,
@@ -133,7 +122,7 @@ export const addRoadmapTask = asyncHandler(async (req, res) => {
 });
 
 export const updateRoadmapTask = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
   const found = findTask(project.roadmap, req.params.taskId);
 
   if (!found) {
@@ -157,7 +146,7 @@ export const updateRoadmapTask = asyncHandler(async (req, res) => {
   }
 
   project.roadmap.summary = computeRoadmapSummary(project.roadmap);
-  const serialized = await persistProject(project, isDemo);
+  const serialized = await persistProject(project);
 
   return sendSuccess(res, {
     message: 'Task updated.',
@@ -166,7 +155,7 @@ export const updateRoadmapTask = asyncHandler(async (req, res) => {
 });
 
 export const deleteRoadmapTask = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
   const found = findTask(project.roadmap, req.params.taskId);
 
   if (!found) {
@@ -176,7 +165,7 @@ export const deleteRoadmapTask = asyncHandler(async (req, res) => {
   found.phase.tasks.splice(found.index, 1);
   project.roadmap.summary = computeRoadmapSummary(project.roadmap);
 
-  const serialized = await persistProject(project, isDemo);
+  const serialized = await persistProject(project);
 
   return sendSuccess(res, {
     message: 'Task deleted from roadmap.',

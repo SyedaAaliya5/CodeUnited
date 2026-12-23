@@ -18,7 +18,6 @@ import {
 import {
   requireAuth,
   requireDatabase,
-  requireNonDemo,
   validateRequest,
 } from '../middleware/index.js';
 
@@ -37,14 +36,11 @@ router.post('/enterprise-inquiry', validateRequest(enterpriseInquirySchema), sub
 // Official Razorpay webhook (verified via HMAC-SHA256 raw body signature)
 router.post('/webhook', requireDatabase, handleRazorpayWebhook);
 
-// Authenticated billing summary (Demo users see isolated Demo Sandbox summary)
+// Authenticated billing summary & actions
 router.get('/me', requireAuth, getMyBilling);
-
-// Real payment & subscription actions (strictly blocked for Demo users)
 router.post(
   '/orders',
   requireAuth,
-  requireNonDemo,
   requireDatabase,
   validateRequest(createOrderSchema),
   createPaymentOrder
@@ -52,7 +48,6 @@ router.post(
 router.post(
   '/verify',
   requireAuth,
-  requireNonDemo,
   requireDatabase,
   validateRequest(verifyPaymentSchema),
   verifyPayment
@@ -60,13 +55,12 @@ router.post(
 router.post(
   '/failure',
   requireAuth,
-  requireNonDemo,
   requireDatabase,
   validateRequest(failurePaymentSchema),
   reportPaymentFailure
 );
-router.post('/cancel', requireAuth, requireNonDemo, requireDatabase, cancelSubscription);
-router.post('/downgrade', requireAuth, requireNonDemo, requireDatabase, downgradeToFree);
-router.get('/transactions/:id/receipt', requireAuth, requireNonDemo, requireDatabase, getTransactionReceipt);
+router.post('/cancel', requireAuth, requireDatabase, cancelSubscription);
+router.post('/downgrade', requireAuth, requireDatabase, downgradeToFree);
+router.get('/transactions/:id/receipt', requireAuth, requireDatabase, getTransactionReceipt);
 
 export default router;

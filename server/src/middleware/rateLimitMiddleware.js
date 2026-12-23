@@ -63,13 +63,6 @@ export const loginLimiter = createRateLimiter({
   message: 'Too many unsuccessful login attempts. Please wait 15 minutes before trying again.',
 });
 
-export const demoLoginLimiter = createRateLimiter({
-  windowMs: FIFTEEN_MINUTES,
-  max: 20,
-  code: 'RATE_LIMIT_DEMO',
-  message: 'Too many demo session requests. Please wait a few minutes and try again.',
-});
-
 export const registerLimiter = createRateLimiter({
   windowMs: FIFTEEN_MINUTES,
   max: 10,

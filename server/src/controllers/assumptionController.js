@@ -1,13 +1,7 @@
 import crypto from 'node:crypto';
 import { getDatabaseStatus } from '../config/db.js';
-import {
-  Project,
-  recalculateReadinessFromRequirements,
-} from '../models/Project.js';
-import {
-  simulateAssumptionsWithLlm,
-  simulateDeterministicAssumptions,
-} from '../services/assumptionSimulator.js';
+import { Project } from '../models/Project.js';
+import { simulateAssumptionsWithLlm } from '../services/assumptionSimulator.js';
 import { calculateProjectReadiness } from '../services/readinessService.js';
 import { createHistoryEntry } from '../services/requirementClassifier.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -26,44 +20,28 @@ function assertDatabaseConnected() {
 }
 
 async function loadScopedProject(req) {
-  if (req.auth.isDemo) {
-    const project = req.demoSession.projects.find((p) => p.id === req.params.id);
-    if (!project) {
-      throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
-    }
-    if (!Array.isArray(project.assumptions)) project.assumptions = [];
-    if (!Array.isArray(project.classificationHistory)) project.classificationHistory = [];
-    return { project, isDemo: true };
-  }
-
   assertDatabaseConnected();
   const project = await Project.findOne({ _id: req.params.id, user: req.auth.userId });
   if (!project) {
     throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
   }
-  return { project, isDemo: false };
+  return project;
 }
 
-function syncReadiness(project, isDemo = false, trigger = 'assumptions_updated') {
+function syncReadiness(project, trigger = 'assumptions_updated') {
   const readiness = calculateProjectReadiness(project, {
     previousReadiness: project.readiness || null,
     trigger,
-    generatedBy: isDemo ? 'demo-evaluator' : 'indicative-evaluator',
+    generatedBy: 'indicative-evaluator',
   });
   project.readiness = readiness;
   project.readinessScore = readiness.score;
   project.readinessStatus = readiness.level;
-  if (!isDemo && typeof project.markModified === 'function') {
-    project.markModified('readiness');
-  }
-}
-
-function serialize(project, isDemo) {
-  return isDemo ? project : project.toJSON();
+  project.markModified('readiness');
 }
 
 export const simulateProjectAssumptions = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
 
   if (!project.originalRequest || !project.originalRequest.trim()) {
     throw new ApiError(
@@ -74,29 +52,20 @@ export const simulateProjectAssumptions = asyncHandler(async (req, res) => {
     );
   }
 
-  const simulated = isDemo
-    ? simulateDeterministicAssumptions(project)
-    : await simulateAssumptionsWithLlm(project);
-
+  const simulated = await simulateAssumptionsWithLlm(project);
   project.assumptions = simulated;
-  syncReadiness(project, isDemo);
-
-  if (isDemo) {
-    project.updatedAt = new Date().toISOString();
-  } else {
-    await project.save();
-  }
+  syncReadiness(project);
+  await project.save();
 
   return sendSuccess(res, {
     message: `Identified and simulated ${simulated.length} hidden assumptions.`,
-    data: { project: serialize(project, isDemo) },
+    data: { project: project.toJSON() },
   });
 });
 
 export const addProjectAssumption = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
   const body = req.body;
-  const nowIso = new Date().toISOString();
 
   const item = {
     id: `asmp-${crypto.randomUUID().slice(0, 8)}`,
@@ -121,27 +90,22 @@ export const addProjectAssumption = asyncHandler(async (req, res) => {
         scope: body.scope || 'Boundary adjustment may be required.',
       },
     },
-    updatedAt: nowIso,
+    updatedAt: new Date(),
   };
 
   project.assumptions.unshift(item);
-  syncReadiness(project, isDemo);
-
-  if (isDemo) {
-    project.updatedAt = nowIso;
-  } else {
-    await project.save();
-  }
+  syncReadiness(project);
+  await project.save();
 
   return sendSuccess(res, {
     statusCode: 201,
     message: 'Assumption added to simulator.',
-    data: { project: serialize(project, isDemo), assumption: item },
+    data: { project: project.toJSON(), assumption: item },
   });
 });
 
 export const updateProjectAssumption = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
   const target = (project.assumptions || []).find((a) => a.id === req.params.assumptionId);
 
   if (!target) {
@@ -149,7 +113,6 @@ export const updateProjectAssumption = asyncHandler(async (req, res) => {
   }
 
   const { status, title, explanation, riskLevel, userNote } = req.body;
-  const nowIso = new Date().toISOString();
   const actor = req.user?.name || 'User';
 
   if (title !== undefined) target.title = title;
@@ -157,9 +120,8 @@ export const updateProjectAssumption = asyncHandler(async (req, res) => {
   if (riskLevel !== undefined) target.riskLevel = riskLevel;
   if (userNote !== undefined) target.userNote = userNote;
   if (status !== undefined) target.status = status;
-  target.updatedAt = isDemo ? nowIso : new Date();
+  target.updatedAt = new Date();
 
-  // Log a cross-module entry in classification history so Requirement Tracking stays synchronized
   const statusText = status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Updated';
   const entry = createHistoryEntry({
     requirementId: target.relatedRequirementId || target.id,
@@ -174,16 +136,11 @@ export const updateProjectAssumption = asyncHandler(async (req, res) => {
   });
 
   project.classificationHistory = [entry, ...(project.classificationHistory || [])].slice(0, 100);
-  syncReadiness(project, isDemo);
-
-  if (isDemo) {
-    project.updatedAt = nowIso;
-  } else {
-    await project.save();
-  }
+  syncReadiness(project);
+  await project.save();
 
   return sendSuccess(res, {
     message: `Assumption marked as ${statusText}.`,
-    data: { project: serialize(project, isDemo), assumption: target },
+    data: { project: project.toJSON(), assumption: target },
   });
 });

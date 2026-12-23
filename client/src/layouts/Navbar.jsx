@@ -1,31 +1,14 @@
-import { Loader2, Menu, PlayCircle, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo, Button } from '../components/common/index.js';
 import { NAV_LINKS } from '../data/landingContent.js';
-import { useAuth } from '../hooks/useAuth.js';
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { demoLogin } = useAuth();
-
-  const handleDemoClick = async () => {
-    if (demoLoading) return;
-    setDemoLoading(true);
-    setMobileOpen(false);
-    try {
-      await demoLogin();
-      navigate('/dashboard', { replace: true });
-    } catch {
-      navigate('/login');
-    } finally {
-      setDemoLoading(false);
-    }
-  };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -92,21 +75,6 @@ export function Navbar() {
 
         {/* Desktop actions */}
         <div className="hidden items-center gap-2 md:flex">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={demoLoading}
-            onClick={handleDemoClick}
-            className="text-emerald-hover hover:bg-emerald-soft"
-          >
-            {demoLoading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <PlayCircle className="h-3.5 w-3.5" />
-            )}
-            Demo User
-          </Button>
           <Button to="/login" variant="ghost" size="sm">
             Login
           </Button>
@@ -143,21 +111,6 @@ export function Navbar() {
             ))}
           </nav>
           <div className="mt-4 flex flex-col gap-2 border-t border-border-subtle pt-4">
-            <Button
-              type="button"
-              variant="accent"
-              size="md"
-              disabled={demoLoading}
-              onClick={handleDemoClick}
-              className="w-full"
-            >
-              {demoLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <PlayCircle className="h-4 w-4" />
-              )}
-              Continue as Demo User
-            </Button>
             <Button to="/login" variant="secondary" size="md" className="w-full">
               Login
             </Button>

@@ -128,11 +128,6 @@ export function BillingPage() {
           <Card className="flex items-center justify-center p-12">
             <Loader2 className="h-6 w-6 animate-spin text-emerald-brand" />
           </Card>
-        ) : data?.isDemo ? (
-          <AuthAlert tone="info" title="Demo Sandbox Mode">
-            Demo users cannot make real purchases or modify subscription records. Register a
-            BriefReady AI account to manage plans and Razorpay billing.
-          </AuthAlert>
         ) : sub ? (
           <>
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

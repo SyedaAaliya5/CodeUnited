@@ -19,7 +19,6 @@ import { ValidationChecklistCard } from './ValidationChecklistCard.jsx';
 
 export function ProjectReadinessModule({
   project,
-  isDemo = false,
   onProjectUpdated,
   onJumpToTab,
 }) {
@@ -78,11 +77,6 @@ export function ProjectReadinessModule({
             >
               Project Readiness Score &amp; Final Validation
             </h2>
-            {isDemo && (
-              <span className="rounded bg-forest-900 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-border uppercase">
-                Demo Mode
-              </span>
-            )}
           </div>
           <p className="mt-1 text-xs leading-relaxed text-ink-secondary sm:text-sm">
             Real-time evaluation across requirements, assumptions, feasibility, budget, timeline,

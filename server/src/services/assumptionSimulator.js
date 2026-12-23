@@ -57,7 +57,7 @@ function findReqByKeyword(requirements = [], regex) {
 }
 
 /**
- * Deterministic hidden-assumption simulator for Demo Mode projects ONLY.
+ * Deterministic hidden-assumption simulator helper.
  * Derives assumptions directly from the client request and extracted requirements.
  */
 export function simulateDeterministicAssumptions(project) {

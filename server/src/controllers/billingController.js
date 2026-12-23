@@ -82,32 +82,6 @@ export const getPublicPlans = asyncHandler(async (_req, res) => {
 
 export const getMyBilling = asyncHandler(async (req, res) => {
   const settings = await loadSettingsSafe();
-  const plans = getEffectivePlans(settings);
-
-  if (req.auth.isDemo) {
-    return sendSuccess(res, {
-      message: 'Demo billing summary.',
-      data: {
-        isDemo: true,
-        subscription: {
-          planKey: 'demo',
-          planName: 'Demo Sandbox',
-          billingCycle: 'monthly',
-          status: 'active',
-          isExpired: false,
-          cancelAtPeriodEnd: false,
-          currentPeriodEnd: null,
-          analysesUsed: req.demoSession?.projects?.length ?? 0,
-          analysesLimit: null,
-          analysesRemaining: null,
-          featureFlags: plans.find((p) => p.key === 'pro')?.featureFlags || {},
-        },
-        transactions: [],
-        paymentGateway: getRazorpayPublicStatus(),
-      },
-    });
-  }
-
   const user = await User.findById(req.auth.userId);
   if (!user) {
     throw new ApiError(404, 'User account not found.', null, 'AUTH_USER_NOT_FOUND');
@@ -121,7 +95,6 @@ export const getMyBilling = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     message: 'Billing details loaded.',
     data: {
-      isDemo: false,
       subscription: snapshot,
       transactions: transactions.map((t) => t.toJSON()),
       paymentGateway: getRazorpayPublicStatus(),

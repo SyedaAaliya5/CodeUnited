@@ -154,7 +154,7 @@ export function App() {
             <Route
               path="/admin"
               element={
-                <ProtectedRoute allowedRoles={['admin']} blockDemo>
+                <ProtectedRoute allowedRoles={['admin']}>
                   <AdminDashboardPage />
                 </ProtectedRoute>
               }

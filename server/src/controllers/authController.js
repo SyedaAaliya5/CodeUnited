@@ -13,7 +13,6 @@ import {
   verifyAccessToken,
   verifyTwoFactorChallengeToken,
 } from '../services/authService.js';
-import { createDemoSession, deleteDemoSession } from '../services/demoService.js';
 import {
   decryptSecret,
   findMatchingRecoveryCodeIndex,
@@ -25,6 +24,11 @@ import {
   sendPasswordResetEmail,
   sendVerificationOtpEmail,
 } from '../services/emailService.js';
+import {
+  deliverVerificationOtp,
+  getOtpChannelStatus,
+  maskDestination,
+} from '../services/otpDeliveryService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -175,7 +179,7 @@ export const verifyEmail = asyncHandler(async (req, res) => {
   assertDatabaseConnected();
 
   const { email, otp } = req.body;
-  const user = await User.findOne({ email }).select('+otp.codeHash');
+  const user = await User.findOne({ email }).select('+otp.codeHash +otp.destination');
 
   if (!user) {
     throw new ApiError(
@@ -259,6 +263,10 @@ export const verifyEmail = asyncHandler(async (req, res) => {
 
   const now = new Date();
   const { ip, ua } = getClientMeta(req);
+  const verifiedChannel = user.otp?.channel || 'email';
+  if ((verifiedChannel === 'sms' || verifiedChannel === 'whatsapp') && user.otp?.destination) {
+    user.phone = user.otp.destination;
+  }
   user.isEmailVerified = true;
   user.emailVerifiedAt = now;
   user.accountStatus = 'active';
@@ -272,8 +280,18 @@ export const verifyEmail = asyncHandler(async (req, res) => {
     lockUntil: null,
     loginCount: (user.authMetadata?.loginCount ?? 0) + 1,
   };
-  user.otp = { codeHash: null, expiresAt: null, attempts: 0, lastSentAt: null };
+  user.otp = { codeHash: null, channel: 'email', destination: null, expiresAt: null, attempts: 0, lastSentAt: null };
   await user.save();
+
+  await recordAuditEvent({
+    eventType: 'account_verified',
+    actor: user._id,
+    actorEmail: user.email,
+    actorRole: user.role,
+    req,
+    summary: `Account verified via ${verifiedChannel.toUpperCase()} OTP.`,
+    metadata: { channel: verifiedChannel },
+  });
 
   const token = signAccessToken({
     userId: user._id.toString(),
@@ -293,11 +311,23 @@ export const verifyEmail = asyncHandler(async (req, res) => {
   });
 });
 
+export const getOtpChannels = asyncHandler(async (_req, res) => {
+  return sendSuccess(res, {
+    message: 'OTP delivery channel status loaded.',
+    data: {
+      channels: getOtpChannelStatus(),
+      expiresMinutes: env.auth.otpExpiresMinutes,
+      maxAttempts: env.auth.otpMaxAttempts,
+      resendCooldownSeconds: env.auth.otpResendCooldownSeconds,
+    },
+  });
+});
+
 export const resendOtp = asyncHandler(async (req, res) => {
   assertDatabaseConnected();
 
-  const { email } = req.body;
-  const user = await User.findOne({ email }).select('+otp.codeHash');
+  const { email, channel = 'email', mobile = '' } = req.body;
+  const user = await User.findOne({ email }).select('+otp.codeHash +otp.destination');
 
   if (!user) {
     throw new ApiError(
@@ -311,18 +341,25 @@ export const resendOtp = asyncHandler(async (req, res) => {
   if (user.isEmailVerified) {
     throw new ApiError(
       400,
-      'This email address is already verified. Please log in.',
+      'This account is already verified. Please log in.',
       null,
       'ALREADY_VERIFIED'
     );
   }
 
-  if (!env.email.isConfigured) {
+  const channelStatus = getOtpChannelStatus()[channel];
+  if (!channelStatus || !channelStatus.available) {
+    const errorCode =
+      channel === 'sms'
+        ? 'SMS_SERVICE_NOT_CONFIGURED'
+        : channel === 'whatsapp'
+          ? 'WHATSAPP_SERVICE_NOT_CONFIGURED'
+          : 'EMAIL_SERVICE_NOT_CONFIGURED';
     throw new ApiError(
       503,
-      'Email delivery service is not configured yet. Please set SMTP_HOST, SMTP_USER, and SMTP_PASS in server/.env.',
-      null,
-      'EMAIL_SERVICE_NOT_CONFIGURED'
+      channelStatus?.reason || 'Selected OTP delivery method is currently unavailable.',
+      [{ field: 'channel', message: `${channelStatus?.label || channel} delivery is not configured.` }],
+      errorCode
     );
   }
 
@@ -343,26 +380,45 @@ export const resendOtp = asyncHandler(async (req, res) => {
   const otp = generateSecureOtp();
   const otpExpiresAt = new Date(Date.now() + env.auth.otpExpiresMinutes * 60 * 1000);
 
+  // Dispatch first via the real provider — never claim success or burn cooldown if delivery fails
+  const delivery = await deliverVerificationOtp({
+    channel,
+    user,
+    mobile,
+    otp,
+    expiresMinutes: env.auth.otpExpiresMinutes,
+  });
+
   user.otp = {
     codeHash: hashOtp(otp),
+    channel: delivery.channel,
+    destination: delivery.destination,
     expiresAt: otpExpiresAt,
     attempts: 0,
     lastSentAt: new Date(),
   };
 
-  await sendVerificationOtpEmail({
-    to: user.email,
-    name: user.name,
-    otp,
-    expiresMinutes: env.auth.otpExpiresMinutes,
-  });
-
   await user.save();
 
+  const masked = maskDestination(delivery.channel, delivery.destination);
+
+  await recordAuditEvent({
+    eventType: 'otp_sent',
+    actor: user._id,
+    actorEmail: user.email,
+    actorRole: user.role,
+    req,
+    summary: `Verification OTP dispatched via ${delivery.channel.toUpperCase()} (${masked}).`,
+    metadata: { channel: delivery.channel, destination: masked },
+  });
+
   return sendSuccess(res, {
-    message: 'A fresh verification code has been sent to your email.',
+    message: `A 6-digit verification code has been sent via ${channelStatus.label} to ${masked}.`,
     data: {
+      channel: delivery.channel,
+      maskedDestination: masked,
       expiresMinutes: env.auth.otpExpiresMinutes,
+      maxAttempts: env.auth.otpMaxAttempts,
       resendCooldownSeconds: env.auth.otpResendCooldownSeconds,
     },
   });
@@ -669,24 +725,6 @@ export const verifyTwoFactorLogin = asyncHandler(async (req, res) => {
 });
 
 export const listSessions = asyncHandler(async (req, res) => {
-  if (req.auth.isDemo) {
-    return sendSuccess(res, {
-      message: 'Demo session info.',
-      data: {
-        sessions: [
-          {
-            jti: 'demo-session',
-            current: true,
-            ip: 'Isolated Demo Mode',
-            userAgent: req.headers['user-agent'] || 'Browser',
-            createdAt: req.user.createdAt,
-            lastSeenAt: new Date().toISOString(),
-          },
-        ],
-      },
-    });
-  }
-
   const user = await User.findById(req.auth.userId);
   if (!user) {
     throw new ApiError(404, 'User not found.', null, 'AUTH_USER_NOT_FOUND');
@@ -711,12 +749,6 @@ export const listSessions = asyncHandler(async (req, res) => {
 });
 
 export const revokeAllSessions = asyncHandler(async (req, res) => {
-  if (req.auth.isDemo) {
-    deleteDemoSession(req.auth.demoSessionId);
-    clearAuthCookie(res);
-    return sendSuccess(res, { message: 'Demo session cleared.' });
-  }
-
   assertDatabaseConnected();
   const user = await User.findById(req.auth.userId);
   if (!user) {
@@ -792,36 +824,12 @@ export const changePassword = asyncHandler(async (req, res) => {
   });
 });
 
-export const demoLogin = asyncHandler(async (_req, res) => {
-  const session = createDemoSession();
-  const token = signAccessToken({
-    userId: session.user.id,
-    role: 'user',
-    tokenVersion: 0,
-    isDemo: true,
-    demoSessionId: session.sessionId,
-  });
-
-  setAuthCookie(res, token, { rememberMe: false, isDemo: true });
-
-  return sendSuccess(res, {
-    message: 'Entered Demo Mode with preloaded sample project data.',
-    data: {
-      user: session.user.toJSON(),
-      token,
-      isDemo: true,
-    },
-  });
-});
-
 export const logout = asyncHandler(async (req, res) => {
   const token = extractRequestToken(req);
   if (token) {
     try {
       const decoded = verifyAccessToken(token);
-      if (decoded?.isDemo && decoded?.dsid) {
-        deleteDemoSession(decoded.dsid);
-      } else if (decoded?.sub && getDatabaseStatus().isConnected) {
+      if (decoded?.sub && getDatabaseStatus().isConnected) {
         await User.findByIdAndUpdate(decoded.sub, {
           $inc: { tokenVersion: 1 },
           $set: { 'authMetadata.lastLogoutAt': new Date() },

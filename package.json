@@ -24,5 +24,8 @@
   "bugs": {
     "url": "https://github.com/SyedaAaliya5/CodeUnited/issues"
   },
-  "homepage": "https://github.com/SyedaAaliya5/CodeUnited#readme"
+  "homepage": "https://github.com/SyedaAaliya5/CodeUnited#readme",
+  "dependencies": {
+    "mongodb": "^8.0.0"
+  }
 }

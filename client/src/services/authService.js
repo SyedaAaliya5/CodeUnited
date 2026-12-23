@@ -7,6 +7,12 @@ export const authService = {
   verifyEmail(payload) {
     return apiClient.post('/auth/verify-email', payload);
   },
+  getOtpChannels() {
+    return apiClient.get('/auth/otp/channels');
+  },
+  sendOtp(payload) {
+    return apiClient.post('/auth/send-otp', payload);
+  },
   resendOtp(payload) {
     return apiClient.post('/auth/resend-otp', payload);
   },
@@ -15,9 +21,6 @@ export const authService = {
   },
   verifyTwoFactorLogin(payload) {
     return apiClient.post('/auth/login/2fa', payload);
-  },
-  demoLogin() {
-    return apiClient.post('/auth/demo');
   },
   logout() {
     return apiClient.post('/auth/logout');

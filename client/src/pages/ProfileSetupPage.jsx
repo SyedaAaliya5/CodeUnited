@@ -357,12 +357,6 @@ export function ProfileSetupPage() {
           </Card>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="space-y-6">
-            {user?.isDemo && (
-              <AuthAlert tone="info" title="Demo Mode Active">
-                Changes made here update only your temporary demo session and will not affect real
-                user accounts.
-              </AuthAlert>
-            )}
             {loadError && (
               <AuthAlert tone="warning" title="Could not load existing profile">
                 {loadError}

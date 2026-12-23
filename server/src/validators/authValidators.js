@@ -50,9 +50,31 @@ export const verifyEmailSchema = z.object({
     .regex(/^\d{6}$/, 'Verification code must be exactly 6 digits.'),
 });
 
-export const resendOtpSchema = z.object({
-  email: emailSchema,
-});
+export const otpChannelSchema = z.enum(['email', 'sms', 'whatsapp']).default('email');
+
+export const resendOtpSchema = z
+  .object({
+    email: emailSchema,
+    channel: otpChannelSchema,
+    mobile: z
+      .string()
+      .trim()
+      .max(20, 'Mobile number is too long.')
+      .optional()
+      .default(''),
+  })
+  .superRefine((data, ctx) => {
+    if (data.channel === 'sms' || data.channel === 'whatsapp') {
+      const digits = (data.mobile || '').replace(/\D/g, '');
+      if (digits.length < 10 || digits.length > 15) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['mobile'],
+          message: 'Please enter a valid mobile number (10–15 digits, including country code).',
+        });
+      }
+    }
+  });
 
 export const loginSchema = z.object({
   email: emailSchema,

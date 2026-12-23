@@ -19,7 +19,6 @@ import {
 import {
   requireAuth,
   requireDatabase,
-  requireNonDemo,
   requireRole,
   validateRequest,
 } from '../middleware/index.js';
@@ -32,8 +31,8 @@ router.use((_req, res, next) => {
   next();
 });
 
-// Strict server-side RBAC: authenticated, non-demo, admin role ONLY
-router.use(requireAuth, requireNonDemo, requireRole('admin'), requireDatabase);
+// Strict server-side RBAC: authenticated admin role ONLY
+router.use(requireAuth, requireRole('admin'), requireDatabase);
 
 router.get('/overview', getAdminOverview);
 router.get('/business-analytics', getAdminBusinessAnalytics);

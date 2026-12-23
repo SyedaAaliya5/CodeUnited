@@ -12,7 +12,6 @@ import {
   createProject,
   getProjectById,
   listUserProjects,
-  runDemoAnalysis,
   updateProject,
 } from '../controllers/projectController.js';
 import {
@@ -70,7 +69,6 @@ router.get('/', listUserProjects);
 router.post('/', validateRequest(saveProjectSchema), createProject);
 router.get('/:id', getProjectById);
 router.put('/:id', validateRequest(saveProjectSchema), updateProject);
-router.post('/:id/demo-analysis', runDemoAnalysis);
 
 // Requirement Classification & Evidence Tracking
 router.post('/:id/requirements/classify', classifyProjectRequirements);

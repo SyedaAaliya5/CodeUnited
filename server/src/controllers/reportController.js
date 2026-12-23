@@ -76,49 +76,33 @@ function assertDatabaseConnected() {
 }
 
 async function loadScopedProject(req) {
-  if (req.auth.isDemo) {
-    const project = req.demoSession.projects.find((p) => p.id === req.params.id);
-    if (!project) {
-      throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
-    }
-    return { project, isDemo: true };
-  }
-
   assertDatabaseConnected();
   const project = await Project.findOne({ _id: req.params.id, user: req.auth.userId });
   if (!project) {
     throw new ApiError(404, 'Project not found.', null, 'PROJECT_NOT_FOUND');
   }
-  return { project, isDemo: false };
+  return project;
 }
 
-async function persistProject(project, isDemo) {
-  if (isDemo) {
-    project.updatedAt = new Date().toISOString();
-    return project;
-  }
+async function persistProject(project) {
   project.markModified('finalReport');
   await project.save();
   return project.toJSON();
 }
 
 export const generateFinalReport = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
   const preserveEdits = req.body?.preserveEdits !== false;
 
-  const finalReport = await generateFinalReportWithNarrative(
-    project,
-    {
-      existingReport: project.finalReport || null,
-      preserveEdits,
-    },
-    isDemo
-  );
+  const finalReport = await generateFinalReportWithNarrative(project, {
+    existingReport: project.finalReport || null,
+    preserveEdits,
+  });
 
   project.finalReport = finalReport;
   project.briefSaved = true;
 
-  const serialized = await persistProject(project, isDemo);
+  const serialized = await persistProject(project);
 
   return sendSuccess(res, {
     message: preserveEdits
@@ -129,19 +113,19 @@ export const generateFinalReport = asyncHandler(async (req, res) => {
 });
 
 export const updateFinalReport = asyncHandler(async (req, res) => {
-  const { project, isDemo } = await loadScopedProject(req);
+  const project = await loadScopedProject(req);
 
   const finalReport = buildFinalReport(project, {
     existingReport: project.finalReport || null,
     overrides: req.body || {},
     preserveEdits: true,
-    generatedBy: project.finalReport?.generatedBy || (isDemo ? 'demo-compiler' : 'indicative-compiler'),
+    generatedBy: project.finalReport?.generatedBy || 'indicative-compiler',
   });
 
   project.finalReport = finalReport;
   project.briefSaved = true;
 
-  const serialized = await persistProject(project, isDemo);
+  const serialized = await persistProject(project);
 
   return sendSuccess(res, {
     message: 'Report customizations saved.',

@@ -6,7 +6,6 @@ import { Project } from '../models/Project.js';
 import { Transaction } from '../models/Transaction.js';
 import { User } from '../models/User.js';
 import { recordAuditEvent } from '../services/auditService.js';
-import { getActiveDemoSessionCount } from '../services/demoService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -28,7 +27,6 @@ export const updateUserPlanSchema = z.object({
 export const updateSettingsSchema = z.object({
   maintenanceMode: z.boolean().optional(),
   allowNewRegistrations: z.boolean().optional(),
-  demoModeEnabled: z.boolean().optional(),
   requireTwoFactorForAdmins: z.boolean().optional(),
   subscriptionPlans: z
     .array(
@@ -149,7 +147,6 @@ export const getAdminOverview = asyncHandler(async (_req, res) => {
         activeUsers,
         suspendedUsers,
         pendingUsers,
-        demoSessions: getActiveDemoSessionCount(),
         totalProjects,
         totalAnalyses,
         suspiciousEvents7d: suspiciousCount,
@@ -414,7 +411,6 @@ export const updateAdminSettings = asyncHandler(async (req, res) => {
   for (const field of [
     'maintenanceMode',
     'allowNewRegistrations',
-    'demoModeEnabled',
     'requireTwoFactorForAdmins',
     'subscriptionPlans',
   ]) {

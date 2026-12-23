@@ -17,16 +17,6 @@ function assertDatabaseConnected() {
 }
 
 export const getMyProfile = asyncHandler(async (req, res) => {
-  if (req.auth.isDemo) {
-    return sendSuccess(res, {
-      message: 'Demo profile loaded.',
-      data: {
-        user: req.demoSession.user.toJSON(),
-        profile: req.demoSession.profile,
-      },
-    });
-  }
-
   assertDatabaseConnected();
 
   const profile = await UserProfile.findOne({ user: req.auth.userId });
@@ -52,33 +42,6 @@ export const upsertMyProfile = asyncHandler(async (req, res) => {
     interests,
     preferredProjectType,
   });
-
-  if (req.auth.isDemo) {
-    const nowIso = new Date().toISOString();
-    req.demoSession.user.name = name;
-    req.demoSession.user.profileCompleted = true;
-    req.demoSession.user.updatedAt = nowIso;
-    req.demoSession.profile = {
-      ...req.demoSession.profile,
-      skills,
-      tools,
-      experienceLevel,
-      bio,
-      interests,
-      preferredProjectType,
-      completionPercentage,
-      isComplete: true,
-      updatedAt: nowIso,
-    };
-
-    return sendSuccess(res, {
-      message: 'Demo profile updated for this session only.',
-      data: {
-        user: req.demoSession.user.toJSON(),
-        profile: req.demoSession.profile,
-      },
-    });
-  }
 
   assertDatabaseConnected();
 

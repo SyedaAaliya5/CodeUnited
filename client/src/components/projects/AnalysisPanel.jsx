@@ -38,9 +38,8 @@ const SEVERITY_TONE = {
   Low: 'emerald',
 };
 
-export function DemoAnalysisPanel({
+export function AnalysisPanel({
   project,
-  isDemo = false,
   onProjectUpdated,
   initialTab = 'requirements',
 }) {
@@ -63,16 +62,9 @@ export function DemoAnalysisPanel({
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-sm font-semibold text-forest-900">
-                Analysis Workspace
-              </h2>
-              {isDemo && (
-                <span className="rounded bg-forest-900 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-border uppercase">
-                  Demo Data
-                </span>
-              )}
-            </div>
+            <h2 className="font-display text-sm font-semibold text-forest-900">
+              Analysis Workspace
+            </h2>
             <p className="mt-0.5 text-xs text-ink-secondary">{analysis.summary}</p>
           </div>
         </div>
@@ -126,7 +118,6 @@ export function DemoAnalysisPanel({
         {activeTab === 'readiness' && (
           <ProjectReadinessModule
             project={project}
-            isDemo={isDemo}
             onProjectUpdated={onProjectUpdated}
             onJumpToTab={setActiveTab}
           />
@@ -135,7 +126,6 @@ export function DemoAnalysisPanel({
         {activeTab === 'requirements' && (
           <RequirementClassificationModule
             project={project}
-            isDemo={isDemo}
             onProjectUpdated={onProjectUpdated}
           />
         )}
@@ -143,7 +133,6 @@ export function DemoAnalysisPanel({
         {activeTab === 'assumptions' && (
           <AssumptionSimulatorModule
             project={project}
-            isDemo={isDemo}
             onProjectUpdated={onProjectUpdated}
             onJumpToRequirement={() => setActiveTab('requirements')}
           />
@@ -152,7 +141,6 @@ export function DemoAnalysisPanel({
         {activeTab === 'estimation' && (
           <ProjectEstimationModule
             project={project}
-            isDemo={isDemo}
             onProjectUpdated={onProjectUpdated}
           />
         )}
@@ -160,7 +148,6 @@ export function DemoAnalysisPanel({
         {activeTab === 'roadmap' && (
           <ProjectRoadmapModule
             project={project}
-            isDemo={isDemo}
             onProjectUpdated={onProjectUpdated}
           />
         )}
@@ -267,7 +254,6 @@ export function DemoAnalysisPanel({
         {activeTab === 'report' && (
           <FinalReportModule
             project={project}
-            isDemo={isDemo}
             onProjectUpdated={onProjectUpdated}
           />
         )}

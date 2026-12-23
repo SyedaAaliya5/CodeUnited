@@ -4,8 +4,8 @@ import { Button, SectionHeading } from '../common/index.js';
 
 const FAQS = [
   {
-    q: 'Can I try BriefReady AI without creating an account?',
-    a: 'Yes. Click "Continue as Demo User" on the home or login screen to explore sample projects in an isolated Demo Mode session—no registration or credit card required.',
+    q: 'How do I get started with BriefReady AI?',
+    a: 'Create an account with your email address, verify it with a one-time code, and start analyzing client requests on the Free plan (3 project analyses per month).',
   },
   {
     q: 'How are payments processed in India?',
@@ -37,7 +37,7 @@ export function FaqContactSection() {
               align="left"
               eyebrow="FAQ"
               title="Frequently asked questions"
-              description="Everything you need to know about plans, payments, security, and Demo Mode."
+              description="Everything you need to know about plans, payments, security, and getting started."
             />
 
             <div className="mt-8 divide-y divide-border-subtle rounded-2xl border border-border-subtle bg-canvas">

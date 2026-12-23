@@ -1,28 +1,8 @@
-import { ArrowRight, Loader2, PlayCircle } from 'lucide-react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { Button, Reveal } from '../common/index.js';
 import { BRAND } from '../../data/landingContent.js';
-import { useAuth } from '../../hooks/useAuth.js';
 
 export function FinalCtaSection() {
-  const navigate = useNavigate();
-  const { demoLogin } = useAuth();
-  const [demoLoading, setDemoLoading] = useState(false);
-
-  const handleDemoUser = async () => {
-    if (demoLoading) return;
-    setDemoLoading(true);
-    try {
-      await demoLogin();
-      navigate('/dashboard', { replace: true });
-    } catch {
-      navigate('/login');
-    } finally {
-      setDemoLoading(false);
-    }
-  };
-
   return (
     <section className="bg-canvas py-20 sm:py-24">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
@@ -37,24 +17,13 @@ export function FinalCtaSection() {
                 Stop guessing what your client meant. Start every project ready.
               </h2>
               <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-white/75">
-                Sign up for your own workspace or jump straight in as a demo user with preloaded
-                sample project plans.
+                Create your account or sign in to turn vague client briefs into clear, structured,
+                and development-ready project plans.
               </p>
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Button
-                  type="button"
-                  variant="accent"
-                  size="lg"
-                  disabled={demoLoading}
-                  onClick={handleDemoUser}
-                  className="w-full sm:w-auto"
-                >
-                  {demoLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <PlayCircle className="h-4 w-4" />
-                  )}
-                  Continue as Demo User
+                <Button to="/signup" variant="accent" size="lg" className="w-full sm:w-auto">
+                  Get Started
+                  <ArrowRight className="h-4 w-4" />
                 </Button>
                 <Button
                   to="/login"
@@ -62,8 +31,7 @@ export function FinalCtaSection() {
                   size="lg"
                   className="w-full sm:w-auto"
                 >
-                  Login / Sign Up
-                  <ArrowRight className="h-4 w-4" />
+                  Login
                 </Button>
               </div>
             </div>

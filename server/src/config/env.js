@@ -59,6 +59,15 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional().default(''),
   EMAIL_FROM: z.string().trim().email().default('no-reply@briefready.ai'),
   EMAIL_FROM_NAME: z.string().trim().default('BriefReady AI'),
+  MSG91_AUTH_KEY: z.string().trim().optional().default(''),
+  MSG91_TEMPLATE_ID: z.string().trim().optional().default(''),
+  MSG91_SENDER_ID: z.string().trim().optional().default(''),
+  MSG91_DEFAULT_COUNTRY_CODE: z.string().trim().default('91'),
+  WHATSAPP_ACCESS_TOKEN: z.string().trim().optional().default(''),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().trim().optional().default(''),
+  WHATSAPP_TEMPLATE_NAME: z.string().trim().optional().default(''),
+  WHATSAPP_TEMPLATE_LANGUAGE: z.string().trim().default('en_US'),
+  WHATSAPP_API_VERSION: z.string().trim().default('v21.0'),
   LLM_PROVIDER: z.string().trim().default('openai-compatible'),
   LLM_API_KEY: z.string().trim().optional().default(''),
   LLM_BASE_URL: z.string().trim().url().default('https://api.openai.com/v1'),
@@ -87,7 +96,24 @@ if (rawEnv.NODE_ENV === 'production' && rawEnv.JWT_SECRET.length < 32) {
   process.exit(1);
 }
 
-const smtpConfigured = Boolean(rawEnv.SMTP_HOST && rawEnv.SMTP_USER && rawEnv.SMTP_PASS);
+function isRealValue(value) {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  return !/^(your[_\s-]|replace_with|yourgmail@gmail\.com|example@|changeme)/i.test(trimmed);
+}
+
+const smtpConfigured = Boolean(
+  isRealValue(rawEnv.SMTP_HOST) && isRealValue(rawEnv.SMTP_USER) && isRealValue(rawEnv.SMTP_PASS)
+);
+const msg91Configured = Boolean(
+  isRealValue(rawEnv.MSG91_AUTH_KEY) && isRealValue(rawEnv.MSG91_TEMPLATE_ID)
+);
+const whatsappConfigured = Boolean(
+  isRealValue(rawEnv.WHATSAPP_ACCESS_TOKEN) &&
+    isRealValue(rawEnv.WHATSAPP_PHONE_NUMBER_ID) &&
+    isRealValue(rawEnv.WHATSAPP_TEMPLATE_NAME)
+);
 
 const cookieSameSite =
   rawEnv.COOKIE_SAME_SITE === 'auto'
@@ -160,6 +186,23 @@ export const env = Object.freeze({
     fromAddress: rawEnv.EMAIL_FROM,
     fromName: rawEnv.EMAIL_FROM_NAME,
     isConfigured: smtpConfigured,
+  }),
+  sms: Object.freeze({
+    provider: 'msg91',
+    authKey: rawEnv.MSG91_AUTH_KEY,
+    templateId: rawEnv.MSG91_TEMPLATE_ID,
+    senderId: rawEnv.MSG91_SENDER_ID,
+    defaultCountryCode: rawEnv.MSG91_DEFAULT_COUNTRY_CODE.replace(/\D/g, '') || '91',
+    isConfigured: msg91Configured,
+  }),
+  whatsapp: Object.freeze({
+    provider: 'whatsapp-cloud-api',
+    accessToken: rawEnv.WHATSAPP_ACCESS_TOKEN,
+    phoneNumberId: rawEnv.WHATSAPP_PHONE_NUMBER_ID,
+    templateName: rawEnv.WHATSAPP_TEMPLATE_NAME,
+    templateLanguage: rawEnv.WHATSAPP_TEMPLATE_LANGUAGE,
+    apiVersion: rawEnv.WHATSAPP_API_VERSION,
+    isConfigured: whatsappConfigured,
   }),
   llm: Object.freeze({
     provider: rawEnv.LLM_PROVIDER,

@@ -19,7 +19,7 @@ import { EstimationFactorsCard } from './EstimationFactorsCard.jsx';
 import { EstimationScenarios } from './EstimationScenarios.jsx';
 import { TimelineGanttChart } from './TimelineGanttChart.jsx';
 
-export function ProjectEstimationModule({ project, isDemo = false, onProjectUpdated }) {
+export function ProjectEstimationModule({ project, onProjectUpdated }) {
   const estimation = project?.estimation || null;
   const [generating, setGenerating] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -82,11 +82,6 @@ export function ProjectEstimationModule({ project, isDemo = false, onProjectUpda
               Project Cost &amp; Time Estimation
             </h2>
             <StatusBadge tone="amber">Indicative Estimate</StatusBadge>
-            {isDemo && (
-              <span className="rounded bg-forest-900 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-border uppercase">
-                Demo Mode
-              </span>
-            )}
           </div>
           <p className="mt-1 text-xs leading-relaxed text-ink-secondary sm:text-sm">
             Indicative planning budget in Indian Rupees (₹) and phased development timeline based on

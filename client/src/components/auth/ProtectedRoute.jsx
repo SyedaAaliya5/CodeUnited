@@ -11,8 +11,8 @@ function SessionLoadingScreen() {
   );
 }
 
-export function ProtectedRoute({ children, allowedRoles = null, blockDemo = false }) {
-  const { user, isAuthenticated, isDemo, isLoading } = useAuth();
+export function ProtectedRoute({ children, allowedRoles = null }) {
+  const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -21,10 +21,6 @@ export function ProtectedRoute({ children, allowedRoles = null, blockDemo = fals
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
-  }
-
-  if (blockDemo && isDemo) {
-    return <Navigate to="/dashboard" replace />;
   }
 
   if (Array.isArray(allowedRoles) && allowedRoles.length > 0 && !allowedRoles.includes(user?.role)) {

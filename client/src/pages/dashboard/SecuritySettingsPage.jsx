@@ -20,9 +20,8 @@ import { DashboardLayout } from '../../layouts/index.js';
 import { securityService } from '../../services/securityService.js';
 
 export function SecuritySettingsPage() {
-  const { user, logout, refreshSession } = useAuth();
+  const { logout, refreshSession } = useAuth();
   const navigate = useNavigate();
-  const isDemo = Boolean(user?.isDemo);
 
   const [twoFactor, setTwoFactor] = useState({ enabled: false, enabledAt: null, recoveryCodesRemaining: 0 });
   const [sessions, setSessions] = useState([]);
@@ -51,16 +50,14 @@ export function SecuritySettingsPage() {
     try {
       const sessionRes = await securityService.listSessions();
       setSessions(sessionRes.data?.sessions || []);
-      if (!isDemo) {
-        const tfRes = await securityService.getTwoFactorStatus();
-        setTwoFactor(tfRes.data || { enabled: false, enabledAt: null, recoveryCodesRemaining: 0 });
-      }
+      const tfRes = await securityService.getTwoFactorStatus();
+      setTwoFactor(tfRes.data || { enabled: false, enabledAt: null, recoveryCodesRemaining: 0 });
     } catch (err) {
       setError(err.message || 'Could not load security settings.');
     } finally {
       setLoading(false);
     }
-  }, [isDemo]);
+  }, []);
 
   useEffect(() => {
     loadSecurityData();
@@ -203,13 +200,6 @@ export function SecuritySettingsPage() {
         {error && <AuthAlert tone="error">{error}</AuthAlert>}
         {feedback && <AuthAlert tone="success">{feedback}</AuthAlert>}
 
-        {isDemo && (
-          <AuthAlert tone="info" title="Demo Mode Notice">
-            Two-factor authentication, password changes, and multi-device session revocation require a
-            registered BriefReady AI account. Your isolated demo session expires automatically after 2 hours.
-          </AuthAlert>
-        )}
-
         {loading ? (
           <Card className="flex items-center justify-center p-12">
             <Loader2 className="h-6 w-6 animate-spin text-emerald-brand" />
@@ -261,7 +251,7 @@ export function SecuritySettingsPage() {
                 </div>
               )}
 
-              {!isDemo && !twoFactor.enabled && !setupData && (
+              {!twoFactor.enabled && !setupData && (
                 <form onSubmit={handleStartSetup} className="max-w-md space-y-3">
                   <PasswordInput
                     id="setup-2fa-password"
@@ -277,7 +267,7 @@ export function SecuritySettingsPage() {
                 </form>
               )}
 
-              {!isDemo && setupData && (
+              {setupData && (
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                   <div className="flex flex-col items-center rounded-xl border border-border-subtle bg-canvas p-5 text-center">
                     <img
@@ -321,7 +311,7 @@ export function SecuritySettingsPage() {
                 </div>
               )}
 
-              {!isDemo && twoFactor.enabled && (
+              {twoFactor.enabled && (
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                   <form onSubmit={handleRegenerateCodes} className="rounded-xl border border-border-subtle bg-canvas p-4 space-y-3">
                     <p className="text-sm font-semibold text-forest-900">Recovery Codes</p>
@@ -435,12 +425,7 @@ export function SecuritySettingsPage() {
                   Change Password
                 </h2>
               </div>
-              {isDemo ? (
-                <p className="text-xs text-ink-muted">
-                  Password management is disabled in Demo Mode.
-                </p>
-              ) : (
-                <form onSubmit={handleChangePassword} className="space-y-3">
+              <form onSubmit={handleChangePassword} className="space-y-3">
                   <PasswordInput
                     id="sec-current-pw"
                     label="Current Password"
@@ -467,7 +452,6 @@ export function SecuritySettingsPage() {
                     Update Password &amp; Sign Out Devices
                   </Button>
                 </form>
-              )}
             </Card>
           </div>
         )}

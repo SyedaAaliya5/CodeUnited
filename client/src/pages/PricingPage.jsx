@@ -21,7 +21,7 @@ function loadRazorpayScript() {
 }
 
 export function PricingPage() {
-  const { user, isAuthenticated, isDemo } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const [plans, setPlans] = useState([]);
@@ -63,11 +63,6 @@ export function PricingPage() {
 
     if (!isAuthenticated) {
       navigate('/signup', { state: { selectedPlan: plan.key, billingCycle } });
-      return;
-    }
-
-    if (isDemo) {
-      setError('Demo accounts cannot make real purchases. Sign up for a regular account to subscribe.');
       return;
     }
 

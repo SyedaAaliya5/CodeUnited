@@ -4,6 +4,8 @@ import mongoose from 'mongoose';
 const otpSchema = new mongoose.Schema(
   {
     codeHash: { type: String, default: null, select: false },
+    channel: { type: String, enum: ['email', 'sms', 'whatsapp'], default: 'email' },
+    destination: { type: String, default: null, select: false },
     expiresAt: { type: Date, default: null },
     attempts: { type: Number, default: 0 },
     lastSentAt: { type: Date, default: null },
@@ -116,6 +118,12 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
       match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email address'],
+    },
+    phone: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: 20,
     },
     passwordHash: {
       type: String,

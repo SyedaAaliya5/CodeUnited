@@ -9,7 +9,6 @@ import { RISK_LEVELS, RISK_META } from './assumptionTheme.js';
 
 export function AssumptionSimulatorModule({
   project,
-  isDemo = false,
   onProjectUpdated,
   onJumpToRequirement,
 }) {
@@ -75,11 +74,6 @@ export function AssumptionSimulatorModule({
             >
               AI Assumption Simulator
             </h2>
-            {isDemo && (
-              <span className="rounded bg-forest-900 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-border uppercase">
-                Demo Mode
-              </span>
-            )}
           </div>
           <p className="mt-1 text-xs leading-relaxed text-ink-secondary sm:text-sm">
             Surface hidden assumptions, simulate best/worst-case impact on cost, time, complexity,

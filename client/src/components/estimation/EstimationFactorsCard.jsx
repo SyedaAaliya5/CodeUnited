@@ -61,9 +61,7 @@ export function EstimationFactorsCard({ factors = [], explanation = '', generate
           <strong className="text-forest-900">
             {generatedBy === 'ai-llm'
               ? 'LLM-assisted narrative with deterministic INR math'
-              : generatedBy === 'demo-calculator'
-                ? 'Demo Mode indicative calculator'
-                : 'Indicative deterministic calculator'}
+              : 'Indicative deterministic calculator'}
           </strong>
         </p>
       </Card>
